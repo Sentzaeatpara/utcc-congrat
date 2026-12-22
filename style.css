@@ -16,11 +16,63 @@
 
 body {
   font-family: 'Kanit', sans-serif;
-  background: linear-gradient(135deg, var(--utcc-navy) 0%, #133b6e 50%, var(--utcc-blue) 100%);
+  background: linear-gradient(160deg, #06152b 0%, var(--utcc-navy) 45%, #123a6e 100%);
+  background-attachment: fixed;
   color: #fff;
   min-height: 100vh;
   overflow-x: hidden;
   padding: 20px 16px 40px;
+}
+
+/* ===== Animated Background ===== */
+/* ขยับด้วย transform เท่านั้น (ทำงานบน GPU) จึงไม่ต้องวาดหน้าจอใหม่ทุกเฟรม */
+/* กล่องรวมเอฟเฟกต์พื้นหลังทั้งหมด: fixed + ตัดขอบ + อยู่หลังสุด
+   จึงไม่มีทางขยายความสูง/ความกว้างของหน้าได้ */
+.bg-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+#bg-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+#bg-fx::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background:
+    radial-gradient(38% 32% at 25% 30%, rgba(29, 99, 184, 0.55), transparent 70%),
+    radial-gradient(34% 30% at 76% 68%, rgba(65, 105, 225, 0.45), transparent 70%),
+    radial-gradient(24% 20% at 70% 24%, rgba(245, 183, 0, 0.16), transparent 70%),
+    radial-gradient(28% 24% at 30% 80%, rgba(245, 183, 0, 0.1), transparent 70%);
+  animation: bg-drift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+#bg-fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(3, 10, 25, 0.6) 100%);
+}
+
+@keyframes bg-drift {
+  0%   { transform: translate3d(-4%, -3%, 0) rotate(0deg) scale(1); }
+  50%  { transform: translate3d(3%, 2%, 0) rotate(8deg) scale(1.08); }
+  100% { transform: translate3d(-2%, 4%, 0) rotate(-6deg) scale(1.03); }
+}
+
+#sparkle-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 #confetti-canvas {
@@ -37,6 +89,8 @@ body {
 }
 
 .container {
+  position: relative;
+  z-index: 2;
   max-width: 900px;
   margin: 0 auto;
 }
@@ -47,6 +101,27 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+/* ===== ล็อกหน้าการ์ดให้พอดี 1 จอ (เฉพาะตอนดูการ์ด) =====
+   JS ใส่ body.card-mode ตอนเปิดการ์ด หน้ารายชื่อแอดมินจึงยังเลื่อนได้ตามปกติ */
+body.card-mode {
+  padding: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.card-mode #card-view {
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  /* ตัดแสงออร่า/สปอตไลต์ที่ล้นขอบ ไม่ให้มือถือขยายหน้ากว้างแล้วซูมออก */
+  overflow: hidden;
 }
 
 /* Toast Notification */
@@ -80,6 +155,34 @@ body {
 .toast.success {
   background: #0f766e;
   border-color: #99f6e4;
+}
+
+/* Welcome View */
+.welcome-card {
+  max-width: 420px;
+  text-align: center;
+  padding: 32px 24px;
+  border-radius: 24px;
+  background: rgba(11, 37, 69, 0.55);
+  border: 1px solid rgba(245, 183, 0, 0.4);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35), 0 0 30px rgba(245, 183, 0, 0.12);
+  animation: fade-up 0.7s ease-out both;
+}
+
+.welcome-emoji {
+  font-size: 3rem;
+  margin: 6px 0 10px;
+}
+
+.welcome-card h1 {
+  font-size: 1.6rem;
+  margin-bottom: 10px;
+}
+
+.welcome-card p {
+  color: #dbeafe;
+  font-weight: 300;
+  line-height: 1.7;
 }
 
 /* Directory View */
@@ -169,6 +272,164 @@ body {
 .member-actions button {
   background: rgba(255, 255, 255, 0.18);
   color: #fff;
+}
+
+.member-actions {
+  flex-wrap: wrap;
+}
+
+/* ปุ่มปริ้นการ์ด: เต็มแถวล่าง */
+.member-actions .print-btn {
+  flex-basis: 100%;
+  background: transparent;
+  border: 1px solid rgba(245, 183, 0, 0.6);
+  color: #ffd34d;
+}
+
+.member-actions .print-btn:hover {
+  background: rgba(245, 183, 0, 0.15);
+}
+
+/* ===== Photocard Modal (เฉพาะ ?admin=true) ===== */
+.pc-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 900; /* ใต้ toast (1000) เพื่อให้ข้อความแจ้งเตือนยังเห็น */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(3, 10, 25, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.pc-dialog {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 24px 22px 22px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #0d2a4f, #0b2545);
+  border: 1px solid rgba(245, 183, 0, 0.5);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.pc-dialog h3 {
+  font-size: 1.3rem;
+  margin-bottom: 2px;
+}
+
+.pc-name {
+  color: var(--utcc-gold);
+}
+
+.pc-sub {
+  font-size: 0.85rem;
+  color: #93c5fd;
+  margin-bottom: 16px;
+}
+
+.pc-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pc-close:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.pc-previews {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.pc-previews figure {
+  margin: 0;
+}
+
+.pc-slot {
+  aspect-ratio: 55 / 85;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pc-slot canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.pc-loading {
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  padding: 8px;
+}
+
+.pc-previews figcaption {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: #fef3c7;
+}
+
+.pc-url {
+  margin: 14px 0 16px;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  word-break: break-all;
+}
+
+.pc-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pc-actions [data-dl="sheet"] {
+  grid-column: 1 / -1;
+}
+
+.pc-actions button {
+  font-size: 0.9rem;
+}
+
+.pc-actions button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+@media (max-width: 480px) {
+  .pc-dialog {
+    padding: 20px 14px 16px;
+  }
+
+  .pc-previews {
+    gap: 10px;
+  }
+
+  .pc-actions {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Quiz Card */
@@ -262,6 +523,52 @@ body {
   border-color: var(--utcc-blue);
 }
 
+/* นัทเคยส่งข้อความแล้ว */
+.saved-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.saved-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #be123c;
+  text-align: left;
+}
+
+.saved-text {
+  background: #ffe4e6;
+  border: 2px dashed #f43f5e;
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: #881337;
+  font-weight: 500;
+  text-align: left;
+  word-break: break-word;
+  transform: rotate(-1deg);
+  margin-bottom: 4px;
+}
+
+/* ปุ่มรองบนพื้นครีมของกล่องคำถาม */
+.btn-outline {
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #fff;
+  color: var(--utcc-navy);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.btn-outline:hover {
+  border-color: var(--utcc-blue);
+  background: #f0f9ff;
+}
+
 /* Shake Animation */
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
@@ -288,7 +595,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
 
 .btn-primary:active,
@@ -297,8 +604,56 @@ body {
 }
 
 .btn-primary {
-  background: var(--utcc-gold);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(135deg, #ffd34d 0%, var(--utcc-gold) 55%, #e09e00 100%);
   color: var(--utcc-navy);
+  box-shadow: 0 6px 18px rgba(245, 183, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* แถบแสงวิ่งผ่านปุ่ม: วิ่งเองทุก ~4.5 วิ และวิ่งเร็วขึ้นตอน hover (อยู่ใต้ตัวอักษร) */
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 60%;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.8) 50%, transparent 80%);
+  transform: translateX(-120%);
+  pointer-events: none;
+  animation: btn-shimmer 4.5s ease-in-out 1.5s infinite;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(245, 183, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.btn-primary:disabled {
+  opacity: 0.7;
+  cursor: wait;
+  transform: none;
+}
+
+.btn-primary:hover::after {
+  animation: btn-shimmer-hover 0.9s ease-out;
+}
+
+.btn-primary:active {
+  transform: scale(0.97);
+}
+
+@keyframes btn-shimmer {
+  0%       { transform: translateX(-120%); }
+  22%, 100% { transform: translateX(260%); }
+}
+
+@keyframes btn-shimmer-hover {
+  from { transform: translateX(-120%); }
+  to   { transform: translateX(260%); }
 }
 
 .btn-secondary {
@@ -307,6 +662,7 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
+/* ปุ่มย้อนกลับ (แสดงเฉพาะโหมดแอดมิน) */
 .btn-ghost {
   background: transparent;
   color: #e0f2fe;
@@ -314,28 +670,145 @@ body {
   font-size: 0.9rem;
 }
 
-/* 3D Flip Card */
+.btn-ghost:hover {
+  color: #fff;
+}
+
+/* ===== 3D Holographic Card ===== */
+/* ขนาดการ์ดปรับตามจอ: กว้างสุด 360px, สัดส่วน 3:4 ตรงกับรูป (แบนเนอร์บน/ล่างไม่ถูกครอป)
+   และไม่สูงเกินจอ เพื่อให้เห็นการ์ด + ปุ่มครบในหน้าเดียวบนมือถือ */
+#card-view {
+  --card-w: max(220px, min(360px, calc(100vw - 40px), calc((100vh - 250px) * 0.75)));
+}
+
+@supports (height: 100svh) {
+  #card-view {
+    --card-w: max(220px, min(360px, calc(100vw - 40px), calc((100svh - 250px) * 0.75)));
+  }
+}
+
+/* แถวบน: [ปุ่มกลับ (แอดมิน)] [คำแนะนำ] [ปุ่มเสียง] */
 .card-header-bar {
   width: 100%;
-  max-width: 360px;
-  display: flex;
-  justify-content: space-between;
+  max-width: var(--card-w);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  margin-bottom: 12px;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+/* โหมดแอดมิน: ปุ่มกลับกินที่ตามจริง คำแนะนำอยู่กลางช่องที่เหลือ */
+.card-header-bar.has-back {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.card-header-bar #back-btn {
+  grid-column: 1;
+  justify-self: start;
+  white-space: nowrap;
 }
 
 .flip-hint {
+  grid-column: 2;
+  text-align: center;
   font-size: 0.88rem;
   color: var(--utcc-gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ปุ่มเปิด/ปิดเสียง */
+.sound-toggle {
+  grid-column: 3;
+  justify-self: end;
+  position: relative;
+  z-index: 6; /* อยู่เหนือซองกาชา กดปิดเสียงได้ตั้งแต่ก่อนฉีก */
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(245, 183, 0, 0.45);
+  background: rgba(11, 37, 69, 0.6);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.sound-toggle:hover {
+  background: rgba(245, 183, 0, 0.2);
+}
+
+.sound-toggle:active {
+  transform: scale(0.92);
 }
 
 .flip-scene {
-  width: 100%;
-  max-width: 360px;
-  height: 500px;
-  perspective: 1200px;
+  position: relative;
+  width: var(--card-w);
+  height: calc(var(--card-w) * 4 / 3);
+  perspective: 1100px;
   cursor: pointer;
   margin-bottom: 18px;
+  /* หน้าการ์ด: ให้ลากนิ้วเพื่อเอียงการ์ดได้โดยหน้าจอไม่เลื่อน */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ด้านหลัง: ปล่อยให้เลื่อนอ่านข้อความยาวด้วยนิ้วได้ตามปกติ */
+.flip-scene.is-back {
+  touch-action: pan-y;
+}
+
+/* สปอตไลต์กว้างๆ ด้านหลังการ์ด */
+.card-spotlight {
+  position: absolute;
+  inset: -45% -75%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(120, 170, 255, 0.28), rgba(29, 99, 184, 0.12) 55%, transparent 100%);
+}
+
+/* ออร่าทอง/ฟ้าเต้นเป็นจังหวะรอบการ์ด (แอนิเมตแค่ opacity/transform) */
+.card-aura {
+  position: absolute;
+  inset: -14% -22%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(245, 183, 0, 0.42), rgba(74, 163, 223, 0.25) 50%, transparent 100%);
+  animation: aura-pulse 3.6s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes aura-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.94); }
+  50%      { opacity: 1;    transform: scale(1.04); }
+}
+
+/* ลอยขึ้นลงเหมือนหายใจ */
+.card-float {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: card-float 4.5s ease-in-out infinite;
+}
+
+@keyframes card-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50%      { transform: translate3d(0, -10px, 0); }
+}
+
+/* JS ใส่ rotateX/rotateY ที่ชั้นนี้ แยกจาก .flip-card จึงไม่ชนกับการพลิก */
+.card-tilt {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
 }
 
 .flip-card {
@@ -355,9 +828,91 @@ body {
   inset: 0;
   border-radius: 24px;
   backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   overflow: hidden;
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
-  border: 4px solid var(--utcc-gold);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5), 0 0 26px rgba(245, 183, 0, 0.3);
+  border: 3px solid var(--utcc-gold);
+}
+
+/* ===== Holographic foil ===== */
+/* --nx / --ny (-1..1) และ --holo (ความแรง 0..1) ถูกตั้งจาก JS ทุกเฟรม
+   แสงเคลื่อนสวนทางกับมุมเอียง */
+.holo-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ฟอยล์สีรุ้ง-ทอง */
+.holo-glare::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: repeating-linear-gradient(
+    115deg,
+    rgba(255, 119, 115, 0) 0%,
+    rgba(255, 119, 115, 0.6) 5%,
+    rgba(255, 220, 90, 0.65) 10%,
+    rgba(168, 255, 95, 0.5) 15%,
+    rgba(131, 255, 247, 0.6) 20%,
+    rgba(120, 148, 255, 0.6) 25%,
+    rgba(216, 117, 255, 0.55) 30%,
+    rgba(255, 119, 115, 0) 36%
+  );
+  mix-blend-mode: color-dodge;
+  opacity: calc(var(--holo, 0.3) * 0.5);
+  transform: translate3d(calc(var(--nx, 0) * -22%), calc(var(--ny, 0) * -22%), 0);
+}
+
+/* แสงสะท้อนจุดสว่าง */
+.holo-glare::after {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 236, 180, 0.25) 16%, transparent 38%);
+  mix-blend-mode: soft-light;
+  opacity: calc(0.35 + var(--holo, 0.3) * 0.65);
+  transform: translate3d(calc(var(--nx, 0) * -38%), calc(var(--ny, 0) * -38%), 0);
+}
+
+/* ===== ป้ายแนะนำใต้การ์ด (แทน overlay เดิมที่ทับแบนเนอร์) ===== */
+.tap-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  color: #fef3c7;
+  background: rgba(11, 37, 69, 0.6);
+  border: 1px solid rgba(245, 183, 0, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), 0 0 12px rgba(245, 183, 0, 0.15);
+  animation: pill-bob 2.6s ease-in-out infinite;
+  white-space: nowrap;
+}
+
+@keyframes pill-bob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+
+/* ===== Entrance ===== */
+#card-view.is-entering .card-header-bar { animation: fade-up 0.6s ease-out both; }
+#card-view.is-entering .flip-scene     { animation: card-pop 0.9s ease-out both; }
+#card-view.is-entering .tap-pill       { animation: fade-up 0.5s ease-out 0.55s both, pill-bob 2.6s ease-in-out 1.05s infinite; }
+#card-view.is-entering .card-actions   { animation: fade-up 0.5s ease-out 0.65s both; }
+
+@keyframes card-pop {
+  0%   { opacity: 0; transform: translateY(46px) scale(0.6) rotate(-5deg); }
+  55%  { opacity: 1; transform: translateY(-8px) scale(1.05) rotate(1.5deg); }
+  78%  { transform: translateY(2px) scale(0.985) rotate(-0.5deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
 }
 
 .card-front {
@@ -369,6 +924,103 @@ body {
   height: 100%;
   object-fit: cover;
   display: block;
+  /* Ken Burns: ซูมเข้าออกช้าๆ เหมือนหายใจ (กรอบ .card-face ตัดขอบไว้ด้วย overflow: hidden) */
+  transform-origin: 50% 50%;
+  animation: ken-burns 9s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes ken-burns {
+  from { transform: scale(1); }
+  to   { transform: scale(1.035); }
+}
+
+/* ===== แถบแสงกวาดเฉียงเป็นระยะ (ทำงานแม้ไม่มีใครแตะ) ===== */
+.card-shine {
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
+  left: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.05) 30%,
+    rgba(255, 248, 220, 0.38) 50%,
+    rgba(255, 255, 255, 0.05) 70%,
+    transparent 100%);
+  mix-blend-mode: screen;
+  transform: translateX(-160%) rotate(18deg);
+  animation: card-shine 6.5s ease-in-out 2s infinite;
+}
+
+@keyframes card-shine {
+  0%        { transform: translateX(-160%) rotate(18deg); }
+  28%, 100% { transform: translateX(330%) rotate(18deg); }
+}
+
+/* ===== ประกายทอง/ละอองหน้ารูป (ชั้นหน้าสุด) =====
+   ขยับตามมุมเอียงมากกว่าตัวรูป → เกิดความลึกแบบ parallax */
+.card-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  translate: calc(var(--nx, 0) * 14px) calc(var(--ny, 0) * 14px);
+}
+
+.fx-p {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  opacity: 0;
+  animation: fx-drift var(--d) ease-in-out var(--delay) infinite;
+  will-change: transform, opacity;
+}
+
+/* ละอองกลมนุ่มๆ */
+.fx-p.dot {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 246, 200, 0.95) 0%, rgba(255, 205, 70, 0.55) 40%, transparent 72%);
+}
+
+/* ประกายดาวสี่แฉก */
+.fx-p.glint::before,
+.fx-p.glint::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #fff6d0 45%, #fff 50%, #fff6d0 55%, transparent);
+  animation: fx-twinkle calc(var(--d) / 3) ease-in-out var(--delay) infinite;
+}
+
+.fx-p.glint::before {
+  width: 100%;
+  height: 2px;
+  margin: -1px 0 0 -50%;
+}
+
+.fx-p.glint::after {
+  width: 2px;
+  height: 100%;
+  margin: -50% 0 0 -1px;
+  background: linear-gradient(180deg, transparent, #fff6d0 45%, #fff 50%, #fff6d0 55%, transparent);
+}
+
+@keyframes fx-drift {
+  0%   { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
+  20%  { opacity: var(--o); }
+  80%  { opacity: var(--o); }
+  100% { opacity: 0; transform: translate3d(var(--dx), var(--rise), 0) scale(1); }
+}
+
+@keyframes fx-twinkle {
+  0%, 100% { transform: scale(0.45) rotate(0deg); }
+  50%      { transform: scale(1) rotate(45deg); }
 }
 
 .image-fallback {
@@ -395,18 +1047,6 @@ body {
   padding: 4px 10px;
   border-radius: 8px;
   color: var(--utcc-gold);
-}
-
-.tap-overlay {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
-  padding: 20px 12px 12px;
-  text-align: center;
-  font-size: 0.85rem;
-  color: #fef08a;
 }
 
 .card-back {
@@ -484,9 +1124,400 @@ body {
   display: flex;
   gap: 10px;
   width: 100%;
-  max-width: 360px;
+  max-width: var(--card-w);
 }
 
 .card-actions > * {
   flex: 1;
+}
+
+/* ===== Gacha Pack (ซองกาชา) ===== */
+#card-view {
+  position: relative;
+}
+
+/* ระหว่างยังไม่ฉีกซอง: ซ่อนการ์ด/ปุ่ม (ยังกินที่เดิม จึงไม่กระตุกตอนเผย) */
+#card-view.pack-mode .flip-scene,
+#card-view.pack-mode .tap-pill,
+#card-view.pack-mode .card-actions,
+#card-view.pack-mode .flip-hint,
+#card-view.pack-mode #back-btn {
+  visibility: hidden;
+}
+
+.gacha {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 16px;
+  background: radial-gradient(closest-side, rgba(245, 183, 0, 0.18), rgba(29, 99, 184, 0.12) 55%, transparent 100%);
+}
+
+.gacha-skip {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(11, 37, 69, 0.55);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.gacha-skip:hover {
+  color: #fff;
+}
+
+.pack {
+  --pw: calc(var(--card-w) * 0.86);
+  position: relative;
+  width: var(--pw);
+  height: calc(var(--pw) * 1.42);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  outline: none;
+  animation: pack-idle 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 22px 34px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(245, 183, 0, 0.25));
+}
+
+.pack:focus-visible {
+  outline: 2px solid var(--utcc-gold);
+  outline-offset: 6px;
+}
+
+@keyframes pack-idle {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50%      { transform: translateY(-8px) rotate(1.2deg); }
+}
+
+/* แถบด้านบนที่ฉีกออก */
+.pack-top {
+  --peel: 0;
+  --peel-dir: 1;
+  --fly: 1;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 15%;
+  z-index: 2;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(135deg, #c99400, #ffe08a 35%, #f5b700 55%, #a87a00);
+  transform-origin: calc(50% + var(--peel-dir) * 50%) 100%;
+  transform: rotate(calc(var(--peel) * var(--peel-dir) * -9deg)) translateY(calc(var(--peel) * -8px));
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pack-top.torn {
+  transition: none;
+  animation: strip-fly 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes strip-fly {
+  to {
+    transform: translate(calc(var(--fly) * 140%), -160%) rotate(calc(var(--fly) * 32deg));
+    opacity: 0;
+  }
+}
+
+/* รอยหยักซีลซอง (เส้นนูนแนวตั้ง) */
+.pack-crimp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 38%;
+  border-radius: 12px 12px 0 0;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.18) 0 3px, rgba(255, 255, 255, 0.25) 3px 6px);
+}
+
+.pack-crimp.bottom {
+  top: auto;
+  bottom: 0;
+  height: 5.5%;
+  border-radius: 0 0 12px 12px;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0 3px, rgba(245, 183, 0, 0.45) 3px 6px);
+}
+
+/* เส้นประรอยฉีก + แถบความคืบหน้าตอนปาด */
+.tear-line {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 22%;
+  height: 0;
+  border-top: 2px dashed rgba(11, 37, 69, 0.75);
+}
+
+.tear-line::after {
+  /* จุดแสงวิ่งบอกทิศให้ปาด */
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.9);
+  animation: tear-hint 1.8s ease-in-out infinite;
+}
+
+@keyframes tear-hint {
+  0%   { transform: translateX(0); opacity: 0; }
+  15%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translateX(calc(var(--pw) * 0.85)); opacity: 0; }
+}
+
+.tear-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  height: 4px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.85);
+  transform-origin: calc(50% - var(--peel-dir) * 50%) 50%;
+  transform: scaleX(var(--peel));
+}
+
+.tear-scissor {
+  position: absolute;
+  left: 1.5%;
+  bottom: 8%;
+  font-size: calc(var(--pw) * 0.06);
+  color: #0b2545;
+}
+
+/* ตัวซอง */
+.pack-body {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--pw) * 0.02);
+  padding: 18% 8% 10%;
+  text-align: center;
+  background:
+    repeating-linear-gradient(135deg, rgba(245, 183, 0, 0.08) 0 2px, transparent 2px 14px),
+    radial-gradient(120% 70% at 20% 15%, rgba(74, 163, 223, 0.45), transparent 60%),
+    radial-gradient(90% 60% at 85% 90%, rgba(245, 183, 0, 0.28), transparent 60%),
+    linear-gradient(160deg, #06152b, #0b2545 45%, #123a6e);
+  border: 2px solid rgba(245, 183, 0, 0.75);
+}
+
+.pack-badge {
+  font-weight: 700;
+  font-size: calc(var(--pw) * 0.05);
+  letter-spacing: 0.08em;
+  color: #0b2545;
+  background: var(--utcc-gold);
+  padding: 0.25em 1em;
+  border-radius: 999px;
+}
+
+.pack-ssr {
+  font-weight: 700;
+  font-size: calc(var(--pw) * 0.3);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  background: linear-gradient(100deg, #ffe08a 0%, #fff7d6 22%, #f5b700 40%, #ffd34d 60%, #fff 75%, #e0a400 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(245, 183, 0, 0.45));
+  animation: ssr-shimmer 2.6s linear infinite;
+}
+
+@keyframes ssr-shimmer {
+  from { background-position: 100% 0; }
+  to   { background-position: -120% 0; }
+}
+
+.pack-edition {
+  font-size: calc(var(--pw) * 0.045);
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  color: #fef3c7;
+}
+
+.pack-stars {
+  font-size: calc(var(--pw) * 0.045);
+  color: var(--utcc-gold);
+  letter-spacing: 0.3em;
+}
+
+.pack-name {
+  font-weight: 700;
+  font-size: calc(var(--pw) * 0.13);
+  line-height: 1.15;
+  color: #fff;
+  text-shadow: 0 0 18px rgba(245, 183, 0, 0.45);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pack-group {
+  font-size: calc(var(--pw) * 0.045);
+  color: #93c5fd;
+}
+
+/* แถบแสงฟอยล์กวาดผ่านซอง */
+.pack-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 12px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pack-shine::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-150%) rotate(15deg);
+  animation: pack-shine 3.4s ease-in-out infinite;
+}
+
+@keyframes pack-shine {
+  0%        { transform: translateX(-150%) rotate(15deg); }
+  45%, 100% { transform: translateX(330%) rotate(15deg); }
+}
+
+/* ฉีกแล้ว: ซองสั่น + เรืองแสงก่อนแฟลช */
+.pack.burst {
+  animation: pack-burst 0.45s ease-in both;
+}
+
+@keyframes pack-burst {
+  0%   { transform: scale(1) rotate(0); filter: brightness(1) drop-shadow(0 0 22px rgba(245, 183, 0, 0.3)); }
+  30%  { transform: scale(1.03) rotate(-2deg); }
+  60%  { transform: scale(1.05) rotate(2deg); }
+  100% { transform: scale(1.12); filter: brightness(1.8) drop-shadow(0 0 60px rgba(255, 236, 170, 0.95)); }
+}
+
+.gacha.opening .gacha-hint {
+  opacity: 0;
+}
+
+.gacha-hint {
+  font-size: 0.95rem;
+  color: #fef3c7;
+  text-shadow: 0 0 12px rgba(245, 183, 0, 0.5);
+  transition: opacity 0.2s ease;
+  animation: hint-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes hint-pulse {
+  0%, 100% { opacity: 0.65; }
+  50%      { opacity: 1; }
+}
+
+/* แฟลชขาว-ทองเต็มจอ */
+.gacha-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 998; /* ใต้พลุ (999) */
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, #fff 0%, rgba(255, 246, 214, 0.95) 28%, rgba(245, 183, 0, 0.45) 58%, rgba(245, 183, 0, 0) 85%);
+}
+
+.gacha-flash.go {
+  animation: gacha-flash 1s ease-out forwards;
+}
+
+@keyframes gacha-flash {
+  0%   { opacity: 0; }
+  22%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ===== Small screens (~400px) ===== */
+@media (max-width: 420px) {
+  body {
+    padding: 14px 12px 28px;
+  }
+
+  .card-face {
+    border-radius: 18px;
+  }
+
+  .card-back {
+    padding: 18px 16px;
+  }
+
+  .back-top h2 {
+    font-size: 1.45rem;
+  }
+
+  .back-message-wrap {
+    font-size: 0.92rem;
+  }
+
+  .card-actions .btn-primary,
+  .card-actions .btn-secondary {
+    padding: 11px 12px;
+    font-size: 0.92rem;
+  }
+}
+
+/* ===== Reduced motion: ปิดการเคลื่อนไหวต่อเนื่อง ===== */
+@media (prefers-reduced-motion: reduce) {
+  #bg-fx::before,
+  .card-aura,
+  .card-float,
+  .tap-pill,
+  .btn-primary::after,
+  .card-front img,
+  .card-shine {
+    animation: none !important;
+  }
+
+  .card-fx {
+    display: none;
+  }
+
+  .pack,
+  .pack-ssr,
+  .pack-shine::before,
+  .tear-line::after,
+  .gacha-hint {
+    animation: none !important;
+  }
+
+  .gacha-flash {
+    display: none;
+  }
+
+  #card-view.is-entering .card-header-bar,
+  #card-view.is-entering .flip-scene,
+  #card-view.is-entering .tap-pill,
+  #card-view.is-entering .card-actions {
+    animation: fade-up 0.3s ease-out both !important;
+  }
 }

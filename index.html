@@ -10,10 +10,27 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- พื้นหลังไล่สีเคลื่อนไหว + ประกายทองลอย: ล็อกไว้ใน layer fixed ที่ตัดขอบ จึงไม่ดันความสูง/กว้างของหน้า -->
+  <div class="bg-layer" aria-hidden="true">
+    <div id="bg-fx"></div>
+    <canvas id="sparkle-canvas"></canvas>
+  </div>
   <canvas id="confetti-canvas"></canvas>
+  <!-- แฟลชขาว-ทองตอนฉีกซองกาชา -->
+  <div class="gacha-flash" id="gacha-flash" aria-hidden="true"></div>
   <div id="toast" class="toast"></div>
 
-  <!-- หน้าหลักรวมรายชื่อ (เมื่อเปิดแบบไม่มี ?id=) -->
+  <!-- หน้าต้อนรับ (เปิดเว็บโดยไม่มี ?id= ที่ถูกต้อง และไม่ใช่ ?admin=true) -->
+  <main id="welcome-view" class="container center-view hidden">
+    <div class="welcome-card">
+      <div class="badge">UTCC TRIBUTE</div>
+      <div class="welcome-emoji">🎓📱</div>
+      <h1>ยินดีด้วยกับการจบการศึกษา!</h1>
+      <p>สแกน QR Code บนของขวัญของคุณ<br>เพื่อเปิดการ์ดความทรงจำของตัวเอง</p>
+    </div>
+  </main>
+
+  <!-- หน้าหลักรวมรายชื่อ (เฉพาะแอดมิน: ?admin=true) -->
   <main id="directory-view" class="container hidden">
     <header class="hero">
       <div class="badge">UTCC TRIBUTE</div>
@@ -46,22 +63,64 @@
       <!-- ช้อยส์ตัวเลือกปกติ -->
       <div id="quiz-options" class="options-list"></div>
 
+      <!-- นัทเคยส่งแล้ว: โชว์ข้อความเดิม ให้เลือกใช้ต่อหรือแก้ -->
+      <div id="nat-saved-wrap" class="saved-wrap hidden">
+        <div class="saved-label">💌 ข้อความที่เคยฝากไว้:</div>
+        <div class="saved-text" id="nat-saved-text"></div>
+        <button id="nat-reuse-btn" class="btn-primary">ใช้ข้อความเดิม & เปิดการ์ด 🚀</button>
+        <button id="nat-edit-btn" class="btn-outline">✏️ แก้ข้อความ</button>
+      </div>
+
       <!-- ช่องพิมพ์พิเศษสำหรับนัท -->
       <div id="quiz-input-wrap" class="input-wrap hidden">
         <textarea id="nat-input" rows="3" placeholder="พิมพ์คำด่าถึงอาทตรงนี้เลย..."></textarea>
         <button id="nat-submit-btn" class="btn-primary">ส่งคำด่า & เปิดการ์ด 🚀</button>
+        <button id="nat-cancel-edit-btn" class="btn-outline hidden">← ใช้ข้อความเดิม</button>
       </div>
     </div>
   </main>
 
   <!-- หน้าการ์ด 3D พลิกได้ -->
   <main id="card-view" class="container center-view hidden">
-    <div class="card-header-bar">
-      <button id="back-btn" class="btn-ghost">← กลับหน้าแรก</button>
+    <div class="card-header-bar" id="card-header-bar">
+      <!-- ปุ่มย้อนกลับ: ซ่อนไว้เสมอ JS จะแสดงเฉพาะโหมดแอดมิน (?admin=true) -->
+      <a id="back-btn" class="btn-ghost hidden" href="?admin=true">← กลับหน้าแรก</a>
       <span class="flip-hint">แตะที่การ์ดเพื่อพลิก ↻</span>
+      <!-- ปุ่มเปิด/ปิดเสียง (มองเห็นตลอด แม้ตอนยังไม่ฉีกซอง) -->
+      <button id="sound-toggle" class="sound-toggle" type="button" aria-label="ปิดเสียง">🔊</button>
+    </div>
+
+    <!-- ซองกาชา: แตะหรือปาดรอยฉีกด้านบนเพื่อเปิด -->
+    <div class="gacha hidden" id="gacha">
+      <button type="button" class="gacha-skip hidden" id="gacha-skip">ข้าม ⏭</button>
+      <div class="pack" id="pack" role="button" tabindex="0" aria-label="แตะหรือปาดเพื่อฉีกซอง">
+        <div class="pack-top" id="pack-top">
+          <span class="pack-crimp"></span>
+          <span class="tear-line"><span class="tear-progress"></span></span>
+          <span class="tear-scissor">✂</span>
+        </div>
+        <div class="pack-body">
+          <span class="pack-badge">UTCC TRIBUTE</span>
+          <span class="pack-ssr">SSR</span>
+          <span class="pack-edition">LIMITED EDITION</span>
+          <span class="pack-stars">✦ ✦ ✦</span>
+          <span class="pack-name" id="pack-name"></span>
+          <span class="pack-group" id="pack-group"></span>
+          <span class="pack-crimp bottom"></span>
+        </div>
+        <span class="pack-shine" aria-hidden="true"></span>
+      </div>
+      <p class="gacha-hint">แตะหรือปาดเพื่อฉีกซอง ✨</p>
     </div>
 
     <div class="flip-scene" id="flip-scene">
+      <!-- แสงสปอตไลต์ + ออร่าเรืองแสงด้านหลังการ์ด -->
+      <div class="card-spotlight" aria-hidden="true"></div>
+      <div class="card-aura" aria-hidden="true"></div>
+
+      <!-- ชั้นลอยขึ้นลง > ชั้นเอียง 3D ตามเมาส์/นิ้ว > การ์ดพลิก -->
+      <div class="card-float">
+      <div class="card-tilt" id="card-tilt">
       <div class="flip-card" id="flip-card">
         <!-- ด้านหน้าการ์ด: รูปการ์ตูน -->
         <div class="card-face card-front">
@@ -73,7 +132,12 @@
               <p>นำรูปการ์ดมาวางที่<br><code id="fallback-path"></code></p>
             </div>
           </div>
-          <div class="tap-overlay">แตะเพื่ออ่านข้อความหลังการ์ด ↻</div>
+          <!-- แถบแสงกวาดเฉียงผ่านการ์ดเป็นระยะ -->
+          <div class="card-shine" aria-hidden="true"></div>
+          <!-- เลเยอร์ฟอยล์โฮโลแกรม + แสงสะท้อน -->
+          <div class="holo-glare" aria-hidden="true"></div>
+          <!-- ประกายทอง/ละอองลอยหน้ารูป (JS สร้างอนุภาคให้, ไม่รับคลิก) -->
+          <div class="card-fx" id="card-fx" aria-hidden="true"></div>
         </div>
 
         <!-- ด้านหลังการ์ด: ข้อความอวยพร -->
@@ -98,7 +162,11 @@
           </div>
         </div>
       </div>
+      </div>
+      </div>
     </div>
+
+    <div class="tap-pill" id="tap-pill">✨ แตะการ์ดเพื่ออ่านข้อความด้านหลัง</div>
 
     <div class="card-actions">
       <button id="toggle-flip-btn" class="btn-primary">พลิกการ์ด ↻</button>
