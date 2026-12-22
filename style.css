@@ -965,7 +965,7 @@ body.card-mode #card-view {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  translate: calc(var(--nx, 0) * 14px) calc(var(--ny, 0) * 14px);
+  /* translate ตั้งจาก JS ทุกเฟรม (parallax) */
 }
 
 .fx-p {
@@ -976,7 +976,8 @@ body.card-mode #card-view {
   height: var(--s);
   margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
   opacity: 0;
-  animation: fx-drift var(--d) ease-in-out var(--delay) infinite;
+  /* การลอยขึ้นสั่งจาก JS (Web Animations) ด้วยตัวเลขจริง → ทำบน GPU ได้
+     เดิมใช้ var() ใน @keyframes ทำให้เบราว์เซอร์ต้องคำนวณสไตล์ใหม่ทุกเฟรม */
   will-change: transform, opacity;
 }
 
@@ -1009,13 +1010,6 @@ body.card-mode #card-view {
   height: 100%;
   margin: -50% 0 0 -1px;
   background: linear-gradient(180deg, transparent, #fff6d0 45%, #fff 50%, #fff6d0 55%, transparent);
-}
-
-@keyframes fx-drift {
-  0%   { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
-  20%  { opacity: var(--o); }
-  80%  { opacity: var(--o); }
-  100% { opacity: 0; transform: translate3d(var(--dx), var(--rise), 0) scale(1); }
 }
 
 @keyframes fx-twinkle {
@@ -1145,6 +1139,16 @@ body.card-mode #card-view {
   visibility: hidden;
 }
 
+/* การ์ดยังซ่อนอยู่: หยุดแอนิเมชันของการ์ดไว้ก่อน ให้ซองได้ทรัพยากรเต็มที่ */
+#card-view.pack-mode .flip-scene *,
+#card-view.pack-mode .flip-scene *::before,
+#card-view.pack-mode .flip-scene *::after,
+#card-view.pack-mode .card-aura,
+#card-view.pack-mode .tap-pill,
+#card-view.pack-mode .card-actions *::after {
+  animation-play-state: paused !important;
+}
+
 .gacha {
   position: absolute;
   inset: 0;
@@ -1187,8 +1191,10 @@ body.card-mode #card-view {
   -webkit-user-select: none;
   user-select: none;
   outline: none;
+  /* ใช้ translate/rotate แยก property → ซ้อนกับแอนิเมชันตอนฉีก (scale/transform) ได้โดยไม่กระตุก
+     และไม่ใช้ filter (drop-shadow) เพราะต้องวาดใหม่ทุกเฟรม → เงาย้ายไปเป็น box-shadow คงที่ของ .pack-body */
   animation: pack-idle 3.2s ease-in-out infinite;
-  filter: drop-shadow(0 22px 34px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(245, 183, 0, 0.25));
+  will-change: transform;
 }
 
 .pack:focus-visible {
@@ -1197,8 +1203,130 @@ body.card-mode #card-view {
 }
 
 @keyframes pack-idle {
-  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
-  50%      { transform: translateY(-8px) rotate(1.2deg); }
+  0%, 100% { translate: 0 0; rotate: -1.2deg; }
+  50%      { translate: 0 -8px; rotate: 1.2deg; }
+}
+
+/* ปาดอยู่: แถบตามนิ้วทันที ไม่มี transition หน่วง */
+.pack-top.dragging {
+  transition: none;
+}
+
+/* ===== ฉีกแล้ว ===== */
+/* ซองกระตุกรับแรงฉีก → สะสมพลัง (สั่น + ขยาย) */
+.gacha.opening .pack {
+  animation: pack-idle 3.2s ease-in-out infinite, pack-recoil 0.35s ease-out;
+}
+
+@keyframes pack-recoil {
+  0%   { transform: translateY(0); }
+  30%  { transform: translateY(10px) scaleY(0.97); }
+  100% { transform: translateY(0); }
+}
+
+.gacha.charging .pack {
+  animation: pack-idle 3.2s ease-in-out infinite, pack-charge 0.5s ease-in forwards;
+}
+
+@keyframes pack-charge {
+  0%   { transform: scale(1) rotate(0); }
+  20%  { transform: scale(1.02) rotate(-2deg); }
+  40%  { transform: scale(1.04) rotate(2deg); }
+  60%  { transform: scale(1.06) rotate(-2.5deg); }
+  80%  { transform: scale(1.08) rotate(2.5deg); }
+  100% { transform: scale(1.1) rotate(0); }
+}
+
+/* จบ: ซองยุบลงแล้วจางหาย การ์ดโผล่ขึ้นมาแทน */
+.gacha.done {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease-out;
+}
+
+/* แสงพุ่งออกจากปากซองที่ฉีก */
+.pack-beam {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 86%;
+  height: 90%;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(255, 250, 225, 0.95), rgba(255, 224, 138, 0.55) 30%, rgba(245, 183, 0, 0) 100%);
+  clip-path: polygon(14% 100%, 86% 100%, 100% 0, 0 0);
+  transform-origin: 50% 100%;
+  transform: scaleY(0);
+  opacity: 0;
+}
+
+.gacha.opening .pack-beam {
+  animation: beam-up 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) 0.08s forwards;
+}
+
+@keyframes beam-up {
+  0%   { transform: scaleY(0); opacity: 0; }
+  35%  { opacity: 1; }
+  100% { transform: scaleY(1); opacity: 0.9; }
+}
+
+/* แสงทองในตัวซอง สว่างขึ้นเรื่อยๆ ตอนสะสมพลัง */
+.pack-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 15%, #fff 0%, rgba(255, 240, 190, 0.9) 35%, rgba(245, 183, 0, 0.55) 70%, rgba(245, 183, 0, 0.2) 100%);
+  opacity: 0;
+}
+
+.gacha.opening .pack-glow {
+  opacity: 0.25;
+  transition: opacity 0.3s ease-out;
+}
+
+.gacha.charging .pack-glow {
+  opacity: 1;
+  transition: opacity 0.45s ease-in;
+}
+
+/* รัศมีแสงหมุนหลังซอง */
+.gacha-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--card-w) * 1.9);
+  height: calc(var(--card-w) * 1.9);
+  margin: calc(var(--card-w) * -0.95) 0 0 calc(var(--card-w) * -0.95);
+  border-radius: 50%;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 140, 0.55) 0deg 6deg, rgba(255, 226, 140, 0) 6deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 12%, transparent 68%);
+  mask: radial-gradient(circle, #000 12%, transparent 68%);
+  opacity: 0;
+  scale: 0.4;
+  will-change: transform, opacity;
+}
+
+.gacha.opening .gacha-rays {
+  animation: rays-in 0.7s ease-out forwards, rays-spin 6s linear infinite;
+}
+
+@keyframes rays-in {
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes rays-spin {
+  from { rotate: 0deg; }
+  to   { rotate: 360deg; }
+}
+
+.gacha.done .pack {
+  animation: pack-out 0.45s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes pack-out {
+  from { transform: scale(1.1); }
+  to   { transform: translateY(70px) scale(0.85); }
 }
 
 /* แถบด้านบนที่ฉีกออก */
@@ -1264,13 +1392,12 @@ body.card-mode #card-view {
   /* จุดแสงวิ่งบอกทิศให้ปาด */
   content: '';
   position: absolute;
-  top: -5px;
+  /* กว้างเท่าเส้นประ แล้วเลื่อนด้วย % ของตัวเอง (ไม่ใช้ var ใน keyframes → ทำบน GPU ได้) */
+  top: -9px;
   left: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.9);
+  width: 100%;
+  height: 16px;
+  background: radial-gradient(circle at 8px 50%, #fff 0 3.5px, rgba(255, 255, 255, 0.75) 4.5px, rgba(255, 255, 255, 0) 10px);
   animation: tear-hint 1.8s ease-in-out infinite;
 }
 
@@ -1278,7 +1405,7 @@ body.card-mode #card-view {
   0%   { transform: translateX(0); opacity: 0; }
   15%  { opacity: 1; }
   85%  { opacity: 1; }
-  100% { transform: translateX(calc(var(--pw) * 0.85)); opacity: 0; }
+  100% { transform: translateX(94%); opacity: 0; }
 }
 
 .tear-progress {
@@ -1322,6 +1449,8 @@ body.card-mode #card-view {
     radial-gradient(90% 60% at 85% 90%, rgba(245, 183, 0, 0.28), transparent 60%),
     linear-gradient(160deg, #06152b, #0b2545 45%, #123a6e);
   border: 2px solid rgba(245, 183, 0, 0.75);
+  /* เงา + เรืองทองแบบคงที่ (วาดครั้งเดียว ไม่ต้องวาดใหม่ตอนซองลอย) */
+  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.5), 0 0 26px rgba(245, 183, 0, 0.28);
 }
 
 .pack-badge {
@@ -1344,13 +1473,9 @@ body.card-mode #card-view {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  background-position: 40% 0;
+  /* ไม่วิ่ง background-position แล้ว (ต้องวาดใหม่ทุกเฟรม) ให้แถบ .pack-shine กวาดแทน */
   filter: drop-shadow(0 2px 10px rgba(245, 183, 0, 0.45));
-  animation: ssr-shimmer 2.6s linear infinite;
-}
-
-@keyframes ssr-shimmer {
-  from { background-position: 100% 0; }
-  to   { background-position: -120% 0; }
 }
 
 .pack-edition {
@@ -1406,18 +1531,6 @@ body.card-mode #card-view {
 @keyframes pack-shine {
   0%        { transform: translateX(-150%) rotate(15deg); }
   45%, 100% { transform: translateX(330%) rotate(15deg); }
-}
-
-/* ฉีกแล้ว: ซองสั่น + เรืองแสงก่อนแฟลช */
-.pack.burst {
-  animation: pack-burst 0.45s ease-in both;
-}
-
-@keyframes pack-burst {
-  0%   { transform: scale(1) rotate(0); filter: brightness(1) drop-shadow(0 0 22px rgba(245, 183, 0, 0.3)); }
-  30%  { transform: scale(1.03) rotate(-2deg); }
-  60%  { transform: scale(1.05) rotate(2deg); }
-  100% { transform: scale(1.12); filter: brightness(1.8) drop-shadow(0 0 60px rgba(255, 236, 170, 0.95)); }
 }
 
 .gacha.opening .gacha-hint {
@@ -1503,7 +1616,8 @@ body.card-mode #card-view {
   }
 
   .pack,
-  .pack-ssr,
+  .gacha-rays,
+  .pack-beam,
   .pack-shine::before,
   .tear-line::after,
   .gacha-hint {
@@ -1520,4 +1634,17 @@ body.card-mode #card-view {
   #card-view.is-entering .card-actions {
     animation: fade-up 0.3s ease-out both !important;
   }
+}
+/* ?debug=gyro: แสดงค่าเซนเซอร์บนมือถือจริง */
+.gyro-debug {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 1001;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #0f0;
+  font: 12px/1.3 monospace;
+  pointer-events: none;
 }

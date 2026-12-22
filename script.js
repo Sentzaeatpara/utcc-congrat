@@ -41,8 +41,11 @@ function launchConfetti(originX, originY) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = window.innerWidth;
   const H = window.innerHeight;
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
+  // ปรับขนาด canvas เฉพาะตอนขนาดจอเปลี่ยน (ตั้ง width/height = จองหน่วยความจำใหม่ทั้งผืน → กระตุก)
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const ox = originX ?? W / 2;
@@ -77,17 +80,23 @@ function launchConfetti(originX, originY) {
 
   const run = ++confettiRun;
   let frame = 0;
-  function update() {
+  const startT = performance.now();
+  let prev = 0;
+  function update(now) {
     if (run !== confettiRun) return; // มีพลุชุดใหม่มาแทนแล้ว
+    // คิดตามเวลาจริง (s = จำนวน "เฟรม 60fps" ที่ผ่านไป) มือถือที่เฟรมตกพลุจะไม่ช้าลงเป็นสโลว์โมชัน
+    const s = prev ? Math.min(3, (now - prev) / 16.67) : 1;
+    prev = now;
+    const drag = Math.pow(0.985, s);
     ctx.clearRect(0, 0, W, H);
     let alive = 0;
     for (const p of pieces) {
-      p.vx *= 0.985;
-      p.vy = p.vy * 0.985 + 0.22;
-      p.x += p.vx;
-      p.y += p.vy;
-      p.rot += p.vr;
-      p.flip += 0.12;
+      p.vx *= drag;
+      p.vy = p.vy * drag + 0.22 * s;
+      p.x += p.vx * s;
+      p.y += p.vy * s;
+      p.rot += p.vr * s;
+      p.flip += 0.12 * s;
       if (p.y > H + 30) continue;
       alive++;
       ctx.save();
@@ -105,7 +114,7 @@ function launchConfetti(originX, originY) {
       ctx.restore();
     }
     frame++;
-    if (alive > 0 && frame < 300) {
+    if (alive > 0 && frame < 300 * 1.5 && performance.now() - startT < 5000) {
       requestAnimationFrame(update);
     } else {
       ctx.clearRect(0, 0, W, H);
@@ -224,6 +233,7 @@ function spawnCardParticles(container) {
     const [x, y] = zones[i % zones.length]();
     const glint = Math.random() < 0.45;
     const d = rand(5, 9);
+    const delay = -rand(0, d); // เริ่มกลางรอบ ไม่โผล่พร้อมกันหมด
     const p = document.createElement('span');
     p.className = `fx-p ${glint ? 'glint' : 'dot'}`;
     p.style.cssText = [
@@ -231,12 +241,19 @@ function spawnCardParticles(container) {
       `--y:${y.toFixed(1)}%`,
       `--s:${(glint ? rand(9, 15) : rand(5, 9)).toFixed(1)}px`,
       `--d:${d.toFixed(2)}s`,
-      `--delay:${(-rand(0, d)).toFixed(2)}s`,        // เริ่มกลางรอบ ไม่โผล่พร้อมกันหมด
-      `--rise:${(-rand(28, 64)).toFixed(0)}px`,
-      `--dx:${rand(-12, 12).toFixed(0)}px`,
-      `--o:${(glint ? rand(0.7, 1) : rand(0.5, 0.8)).toFixed(2)}`
+      `--delay:${delay.toFixed(2)}s`
     ].join(';');
     container.appendChild(p);
+
+    // ลอยขึ้น-จางหาย ด้วยตัวเลขจริง (ไม่ใช้ var ใน keyframes) → เบราว์เซอร์ส่งให้ GPU ทำได้ทั้งหมด
+    const o = glint ? rand(0.7, 1) : rand(0.5, 0.8);
+    const end = `translate3d(${rand(-12, 12).toFixed(0)}px, ${(-rand(28, 64)).toFixed(0)}px, 0) scale(1)`;
+    p.animate([
+      { opacity: 0, transform: 'translate3d(0, 0, 0) scale(0.6)', offset: 0 },
+      { opacity: o, offset: 0.2 },
+      { opacity: o, offset: 0.8 },
+      { opacity: 0, transform: end, offset: 1 }
+    ], { duration: d * 1000, delay: delay * 1000, iterations: Infinity, easing: 'ease-in-out' });
   }
 }
 
@@ -263,6 +280,7 @@ const SoundFX = (() => {
         master.connect(ctx.destination);
       }
       if (ctx.state === 'suspended') ctx.resume();
+      if (!noiseBuf) noise(); // เตรียม noise ไว้ก่อน ไม่ให้ไปสร้างตอนฉีกพอดี
     } catch (e) { /* ไม่มีเสียงก็ใช้งานต่อได้ */ }
   }
 
@@ -407,28 +425,63 @@ function initSoundToggle() {
 }
 
 /* ==========================================================
-   Gyro: เอียงมือถือแล้วการ์ดขยับตาม (deviceorientation)
-   iOS 13+ ต้องขอสิทธิ์ภายในจังหวะที่ผู้ใช้แตะ → request() เรียกตอนแตะ/ปาดซอง
+   Gyro: เอียง/หมุนมือถือแล้วการ์ดขยับตาม
+   หลัก: devicemotion.rotationRate (ความเร็วการหมุนรอบแกนของตัวเครื่อง)
+     → ได้ผลเหมือนกันไม่ว่าจะถือเครื่องตั้งตรง เอน หรือวางราบ
+       (deviceorientation อย่างเดียว: ถือเครื่องตั้งตรงแล้วหมุนซ้าย-ขวา ค่า gamma แทบไม่เปลี่ยน → การ์ดไม่ขยับ)
+   สำรอง: deviceorientation (beta/gamma) สำหรับเครื่องที่ไม่ส่ง rotationRate
+   iOS 13+ ต้องขอสิทธิ์ภายในจังหวะที่ผู้ใช้แตะ → request() เรียกตอนแตะซอง/พลิกการ์ด
    ========================================================== */
 const Gyro = (() => {
   const state = { x: 0, y: 0, last: 0 };
   let listening = false;
   let asking = false;
   let base = null;
+  let motion = { x: 0, y: 0, t: 0, last: 0 };
+  const DECAY_S = 1.8;   // ถือนิ่งๆ การ์ดค่อยๆ กลับมาตรงใน ~2 วิ
+  const GAIN = 1.25;     // หมุนเครื่อง 12° → การ์ดเอียง ~15°
+
+  const screenAngle = () => {
+    const a = (screen.orientation && typeof screen.orientation.angle === 'number')
+      ? screen.orientation.angle
+      : (window.orientation || 0);
+    return ((a % 360) + 360) % 360;
+  };
+
+  // แปลงค่ารอบแกนเครื่อง (รอบแกนตั้ง g, รอบแกนนอน b) → แกนของหน้าจอตามการหมุนจอ
+  function toScreen(g, b) {
+    switch (screenAngle()) {
+      case 90: return [b, -g];
+      case 180: return [-g, -b];
+      case 270: return [-b, g];
+      default: return [g, b];
+    }
+  }
+
+  function onMotion(e) {
+    const rr = e.rotationRate;
+    if (!rr || rr.beta == null || rr.gamma == null) return;
+    const now = performance.now();
+    const dt = motion.t ? Math.min(0.1, (now - motion.t) / 1000) : 0;
+    motion.t = now;
+    if (!dt) return;
+    const dead = v => (Math.abs(v) < 0.6 ? 0 : v); // ตัด noise ตอนถือนิ่ง
+    const [xr, yr] = toScreen(dead(rr.gamma), dead(rr.beta));
+    const f = Math.exp(-dt / DECAY_S);
+    motion.x = (motion.x + xr * dt) * f;
+    motion.y = (motion.y + yr * dt) * f;
+    motion.last = now;
+    state.x = motion.x * GAIN;
+    state.y = motion.y * GAIN;
+    state.last = now;
+    debugShow('motion', rr.gamma, rr.beta);
+  }
 
   function onOrient(e) {
     if (e.beta == null || e.gamma == null) return; // desktop ส่วนใหญ่ส่งค่า null
-    const ang = (screen.orientation && typeof screen.orientation.angle === 'number')
-      ? screen.orientation.angle
-      : (window.orientation || 0);
-    let x;
-    let y;
-    switch (((ang % 360) + 360) % 360) {
-      case 90: x = e.beta; y = -e.gamma; break;
-      case 180: x = -e.gamma; y = -e.beta; break;
-      case 270: x = -e.beta; y = e.gamma; break;
-      default: x = e.gamma; y = e.beta;
-    }
+    if (performance.now() - motion.last < 500) return; // มี rotationRate อยู่แล้ว ใช้อันนั้น
+    const [x, y] = toScreen(e.gamma, e.beta);
+    debugShow('orient', e.gamma, e.beta);
     if (!base) base = { x, y };
     // ค่อยๆ ปรับจุดศูนย์กลางตามท่าถือ (~4 วิ) ถือเอียงค้างไว้ การ์ดจะค่อยๆ กลับมาตรง
     base.x += (x - base.x) * 0.004;
@@ -441,18 +494,22 @@ const Gyro = (() => {
   function listen() {
     if (listening) return;
     listening = true;
+    window.addEventListener('devicemotion', onMotion);
     window.addEventListener('deviceorientation', onOrient);
   }
 
-  const needsPermission = () =>
-    window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function';
+  const hasSensors = () => 'DeviceMotionEvent' in window || 'DeviceOrientationEvent' in window;
+  const permFns = () => [window.DeviceMotionEvent, window.DeviceOrientationEvent]
+    .filter(C => C && typeof C.requestPermission === 'function');
+  const needsPermission = () => permFns().length > 0;
 
-  // อุปกรณ์ที่ไม่ต้องขอสิทธิ์: เริ่มฟังได้ทันที
+  // อุปกรณ์ที่ไม่ต้องขอสิทธิ์ (Android ฯลฯ): เริ่มฟังได้ทันที
   function listenIfAllowed() {
-    if (window.DeviceOrientationEvent && !needsPermission()) listen();
+    if (hasSensors() && !needsPermission()) listen();
   }
 
-  // ต้องเรียกภายใน event ที่ผู้ใช้แตะเท่านั้น (click / touchend / pointerup)
+  // ต้องเรียกภายใน event ที่ผู้ใช้แตะเท่านั้น (click / touchend / keydown)
+  // iOS: ขอทั้ง motion และ orientation ในจังหวะแตะเดียวกัน (ขึ้นหน้าต่างขออนุญาตครั้งเดียว)
   function request() {
     if (listening || asking) return;
     if (!needsPermission()) {
@@ -460,10 +517,27 @@ const Gyro = (() => {
       return;
     }
     asking = true;
-    DeviceOrientationEvent.requestPermission()
-      .then(res => { if (res === 'granted') listen(); })
-      .catch(() => { /* ไม่ได้อยู่ในจังหวะแตะ หรือผู้ใช้ปฏิเสธ → ใช้นิ้ว/เมาส์แทน */ })
+    Promise.all(permFns().map(C => C.requestPermission().catch(() => 'denied')))
+      .then(res => {
+        debugShow('perm:' + res.join('/'));
+        if (res.includes('granted')) listen();
+      })
       .finally(() => { asking = false; });
+  }
+
+  // เปิด ?debug=gyro เพื่อดูค่าเซนเซอร์บนมือถือจริง
+  const debugEl = new URLSearchParams(location.search).get('debug') === 'gyro'
+    ? Object.assign(document.createElement('div'), { className: 'gyro-debug' })
+    : null;
+  if (debugEl) {
+    const attach = () => document.body.appendChild(debugEl);
+    if (document.body) attach();
+    else document.addEventListener('DOMContentLoaded', attach);
+  }
+  function debugShow(src, a, b) {
+    if (!debugEl) return;
+    debugEl.textContent = `${src} ${a != null ? a.toFixed(1) : ''} ${b != null ? b.toFixed(1) : ''}` +
+      ` → x ${state.x.toFixed(1)} y ${state.y.toFixed(1)}`;
   }
 
   return { state, request, listenIfAllowed, isLive: () => performance.now() - state.last < 600 };
@@ -490,6 +564,27 @@ function startGachaPack(member, onReveal) {
   let peel = 0;
   let dir = 1;
 
+  // ถอดรหัสรูปการ์ด (ใหญ่ ~1752×2336) ล่วงหน้าระหว่างที่ซองยังโชว์อยู่
+  // เดิมรูปถูกถอดรหัสตอนการ์ดโผล่พอดี → เฟรมค้าง (กระตุก) ตรงจังหวะสำคัญที่สุด
+  const img = document.getElementById('card-image');
+  const imgReady = (img && img.decode && img.getAttribute('src'))
+    ? img.decode().catch(() => {})
+    : Promise.resolve();
+
+  // รอยฉีกหยักแบบฟอยล์จริง (สุ่มฟันเลื่อย) ตรงแนวเส้นประ
+  const body = pack.querySelector('.pack-body');
+  const jagged = () => {
+    const pts = ['-30% 140%', '-30% 12%'];
+    const teeth = 18;
+    for (let i = 0; i <= teeth; i++) {
+      const x = (i / teeth) * 100;
+      const y = (i % 2 ? 10.2 : 13.2) + (Math.random() - 0.5) * 1.6;
+      pts.push(`${x.toFixed(1)}% ${y.toFixed(1)}%`);
+    }
+    pts.push('130% 12%', '130% 140%');
+    return `polygon(${pts.join(',')})`;
+  };
+
   // จังหวะที่ผู้ใช้แตะจริง: ปลดล็อกเสียง + ขอสิทธิ์ไจโร (iOS)
   const prime = () => {
     SoundFX.unlock();
@@ -504,39 +599,57 @@ function startGachaPack(member, onReveal) {
     strip.style.setProperty('--peel-dir', d);
   };
 
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  // เผยการ์ด: ซองยุบ-จางหายไปพร้อมกับที่การ์ดเด้งขึ้นมา (ไม่ตัดฉับ)
   const finish = () => {
-    gacha.classList.add('hidden');
     cardView.classList.remove('pack-mode');
+    gacha.classList.add('done');
     onReveal();
     SoundFX.chime();
+    setTimeout(() => {
+      gacha.classList.add('hidden');
+      gacha.classList.remove('opening', 'charging', 'done');
+    }, 480);
   };
 
-  const open = direction => {
+  // ลำดับ: ฉีก (แถบปลิว + รอยหยัก + ลำแสงพุ่ง + รัศมีหมุน) → สะสมพลัง (สั่น/สว่างขึ้น) → แฟลช → การ์ดโผล่
+  const open = async direction => {
     if (opened) return;
     opened = true;
     // ขอสิทธิ์ไจโรเฉพาะใน touchend/click/keydown (iOS นับเป็นการแตะจริง) ที่นี่ปลดล็อกแค่เสียง
     SoundFX.unlock();
+    strip.classList.remove('dragging');
     setPeel(Math.max(peel, 0.4), direction);
     strip.style.setProperty('--fly', direction);
     strip.classList.add('torn');
+    body.style.clipPath = jagged();
     gacha.classList.add('opening');
     SoundFX.tear();
     haptic(25);
 
     if (prefersReducedMotion) {
-      setTimeout(finish, 250);
+      await Promise.race([imgReady, wait(800)]);
+      finish();
       return;
     }
-    setTimeout(() => pack.classList.add('burst'), 260);
-    setTimeout(() => flash.classList.add('go'), 480);
-    setTimeout(finish, 700);
-    setTimeout(() => flash.classList.remove('go'), 1500);
+    await wait(380);
+    gacha.classList.add('charging');
+    haptic(15);
+    // รอรูปถอดรหัสเสร็จก่อนแฟลช (ปกติเสร็จไปนานแล้ว; เน็ตช้าจะสะสมพลังนานขึ้นอีกนิด ไม่เกิน 1.6 วิ)
+    await Promise.all([wait(420), Promise.race([imgReady, wait(1600)])]);
+    flash.classList.add('go');
+    await wait(150); // จังหวะแฟลชใกล้สว่างสุด → สลับเป็นการ์ดตอนจอขาว ไม่เห็นรอยต่อ
+    finish();
+    setTimeout(() => flash.classList.remove('go'), 1000);
   };
 
   pack.addEventListener('pointerdown', e => {
     if (opened) return;
+    SoundFX.unlock(); // สร้าง AudioContext ตั้งแต่ตอนนิ้วแตะ (แยกงานหนักออกจากจังหวะฉีก)
     const r = pack.getBoundingClientRect();
     start = { x: e.clientX, y: e.clientY, w: r.width, inTop: e.clientY - r.top < r.height * 0.4 };
+    if (start.inTop) strip.classList.add('dragging');
     try { pack.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   });
 
@@ -551,6 +664,7 @@ function startGachaPack(member, onReveal) {
     if (!start || opened) return;
     const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
     start = null;
+    strip.classList.remove('dragging'); // ปล่อยนิ้ว → ให้ดีดกลับแบบนุ่ม
     if (moved < 10 || peel >= 0.5) {
       open(moved < 10 ? 1 : dir); // แตะเฉยๆ หรือปาดเกินครึ่ง → ฉีก
     } else {
@@ -560,6 +674,7 @@ function startGachaPack(member, onReveal) {
 
   pack.addEventListener('pointercancel', () => {
     start = null;
+    strip.classList.remove('dragging');
     if (!opened) setPeel(0, dir);
   });
 
@@ -650,7 +765,17 @@ function initCardTilt(scene, tiltEl, flipCard) {
 
   const clamp = (v, m) => Math.max(-m, Math.min(m, v));
 
+  // เขียนค่าเฉพาะชั้นที่ใช้จริง (ฟอยล์ + ประกาย) ไม่ใช่ทั้งการ์ด
+  // เดิมตั้ง CSS variable ที่ scene ทุกเฟรม → เบราว์เซอร์ต้องคำนวณสไตล์ใหม่ทั้งการ์ดทุกเฟรม (ต้นเหตุกระตุก)
+  const glare = scene.querySelector('.holo-glare');
+  const fx = scene.querySelector('.card-fx');
+  const view = document.getElementById('card-view');
+  let lastKey = '';
+
   function loop(t) {
+    requestAnimationFrame(loop);
+    // ระหว่างยังเป็นซองกาชา / สลับแท็บอยู่: ไม่ต้องคำนวณการ์ด ให้ CPU ไปทำแอนิเมชันซองเต็มที่
+    if (document.hidden || view.classList.contains('pack-mode')) return;
     // ลำดับความสำคัญ: นิ้ว/เมาส์ > ไจโรสโคป (เอียงมือถือ) > แกว่งเองตอนว่าง
     const gyroLive = !active && Gyro.isLive();
     if (gyroLive) {
@@ -669,11 +794,18 @@ function initCardTilt(scene, tiltEl, flipCard) {
     const k = active ? 0.14 : (gyroLive ? 0.12 : 0.06);
     cx += (tx - cx) * k;
     cy += (ty - cy) * k;
+    const key = cx.toFixed(2) + ',' + cy.toFixed(2);
+    if (key === lastKey) return; // ไม่ขยับ → ไม่ต้องเขียนอะไร
+    lastKey = key;
     tiltEl.style.transform = `rotateX(${cx.toFixed(2)}deg) rotateY(${cy.toFixed(2)}deg)`;
-    scene.style.setProperty('--nx', (cy / MAX).toFixed(3));
-    scene.style.setProperty('--ny', (-cx / MAX).toFixed(3));
-    scene.style.setProperty('--holo', Math.min(1, 0.25 + (Math.hypot(cx, cy) / MAX) * 1.2).toFixed(3));
-    requestAnimationFrame(loop);
+    const nx = cy / MAX;
+    const ny = -cx / MAX;
+    if (glare) {
+      glare.style.setProperty('--nx', nx.toFixed(3));
+      glare.style.setProperty('--ny', ny.toFixed(3));
+      glare.style.setProperty('--holo', Math.min(1, 0.25 + (Math.hypot(cx, cy) / MAX) * 1.2).toFixed(3));
+    }
+    if (fx) fx.style.translate = `${(nx * 14).toFixed(1)}px ${(ny * 14).toFixed(1)}px`;
   }
   requestAnimationFrame(loop);
 
@@ -791,6 +923,43 @@ function drawStar4(ctx, x, y, r, color, alpha) {
   ctx.restore();
 }
 
+// ลายมุม: เส้นฉากสองชั้น + ประกายสี่แฉกที่มุม + จุดปลายเส้น (สะท้อนให้ครบ 4 มุม)
+function drawCornerOrnaments(ctx, x, y, w, h) {
+  const L = 92;   // ความยาวแขนเส้นนอก
+  const L2 = 54;  // ความยาวแขนเส้นใน
+  const gap = 14; // ระยะห่างเส้นใน
+  [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([cx, cy, sx, sy]) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sx, sy);
+    ctx.strokeStyle = 'rgba(245, 183, 0, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(L, 0);
+    ctx.lineTo(18, 0);
+    ctx.moveTo(0, 18);
+    ctx.lineTo(0, L);
+    ctx.stroke();
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(gap + L2, gap);
+    ctx.lineTo(gap, gap);
+    ctx.lineTo(gap, gap + L2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f5b700';
+    [[L + 9, 0], [0, L + 9]].forEach(([px, py]) => {
+      ctx.beginPath();
+      ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+    drawStar4(ctx, cx, cy, 13, '#ffd34d', 0.95);
+  });
+}
+
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -850,11 +1019,11 @@ async function renderPhotocardFront(member) {
   // กรอบทองบางด้านใน
   ctx.strokeStyle = 'rgba(245, 183, 0, 0.85)';
   ctx.lineWidth = 4;
-  roundRectPath(ctx, 26, 26, PC_W - 52, PC_H - 52, 40);
+  roundRectPath(ctx, 22, 22, PC_W - 44, PC_H - 44, 40);
   ctx.stroke();
 
-  // พื้นที่วางรูป (เว้นจากกรอบทอง)
-  const pad = 46;
+  // พื้นที่วางรูป (เว้นจากกรอบทอง) ลดขอบลงเล็กน้อยให้รูปใหญ่ขึ้น
+  const pad = 38;
   const boxW = PC_W - pad * 2;
   const boxH = PC_H - pad * 2;
 
@@ -875,12 +1044,16 @@ async function renderPhotocardFront(member) {
       });
     }
 
+    // แสงเรืองทองนุ่มๆ รอบกรอบรูป (วาด 2 ชั้น: ฟุ้งกว้าง + ใกล้ขอบ) ให้รูปเด่นจากพื้นกรมท่า
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-    ctx.shadowBlur = 30;
-    ctx.shadowOffsetY = 10;
-    roundRectPath(ctx, dx, dy, dw, dh, 28);
     ctx.fillStyle = '#0b2545';
+    ctx.shadowColor = 'rgba(245, 183, 0, 0.42)';
+    ctx.shadowBlur = 70;
+    roundRectPath(ctx, dx, dy, dw, dh, 28);
+    ctx.fill();
+    ctx.shadowColor = 'rgba(255, 214, 102, 0.55)';
+    ctx.shadowBlur = 22;
+    roundRectPath(ctx, dx, dy, dw, dh, 28);
     ctx.fill();
     ctx.restore();
 
@@ -926,6 +1099,9 @@ function renderPhotocardBack(member, qr) {
   roundRectPath(ctx, 62, 62, PC_W - 124, PC_H - 124, 28);
   ctx.stroke();
   ctx.globalAlpha = 1;
+
+  // ลายมุมทองแบบมินิมอล ด้านในกรอบเส้นบาง (4 มุม)
+  drawCornerOrnaments(ctx, 84, 84, PC_W - 168, PC_H - 168);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1443,14 +1619,15 @@ function openCard(member) {
   initSoundToggle();
 
   // เปิดซองกาชาก่อน → ฉีกแล้วค่อยเผยการ์ด (เด้งขึ้น + พลุ)
+  // วัดตำแหน่งการ์ดไว้ก่อน (ตอนนี้ยังไม่มีแอนิเมชัน) ไม่ไปวัดตอนการ์ดกำลังเด้ง
+  const sceneRect = flipScene.getBoundingClientRect();
   startGachaPack(member, () => {
     cardView.classList.add('is-entering');
     setTimeout(() => cardView.classList.remove('is-entering'), 1400);
-    // พลุระเบิดออกจากกลางการ์ด ตอนการ์ดเด้งขึ้นมาเกือบสุด
-    setTimeout(() => {
-      const r = flipScene.getBoundingClientRect();
-      launchConfetti(r.left + r.width / 2, r.top + r.height / 2);
-    }, 450);
+    // พลุระเบิดออกจากกลางการ์ดพร้อมแฟลช (เริ่มใต้แสงขาว ไม่เห็นจังหวะเริ่ม)
+    requestAnimationFrame(() => {
+      launchConfetti(sceneRect.left + sceneRect.width / 2, sceneRect.top + sceneRect.height / 2);
+    });
   });
 
   // ปุ่มย้อนกลับ: แสดงเฉพาะโหมดแอดมิน, คนสแกน QR (?id=... อย่างเดียว) จะถูกลบปุ่มทิ้งไปเลย

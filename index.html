@@ -93,7 +93,9 @@
     <!-- ซองกาชา: แตะหรือปาดรอยฉีกด้านบนเพื่อเปิด -->
     <div class="gacha hidden" id="gacha">
       <button type="button" class="gacha-skip hidden" id="gacha-skip">ข้าม ⏭</button>
+      <div class="gacha-rays" aria-hidden="true"></div>
       <div class="pack" id="pack" role="button" tabindex="0" aria-label="แตะหรือปาดเพื่อฉีกซอง">
+        <span class="pack-beam" aria-hidden="true"></span>
         <div class="pack-top" id="pack-top">
           <span class="pack-crimp"></span>
           <span class="tear-line"><span class="tear-progress"></span></span>
@@ -107,6 +109,7 @@
           <span class="pack-name" id="pack-name"></span>
           <span class="pack-group" id="pack-group"></span>
           <span class="pack-crimp bottom"></span>
+          <span class="pack-glow" aria-hidden="true"></span>
         </div>
         <span class="pack-shine" aria-hidden="true"></span>
       </div>
