@@ -129,7 +129,12 @@ body.card-mode #card-view {
   position: fixed;
   top: 24px;
   left: 50%;
-  transform: translateX(-50%) translateY(-100px);
+  /* ซ่อน: เลื่อนขึ้นเกินความสูงตัวเอง (-150% + ระยะ top) และซ่อนจริงด้วย opacity/visibility
+     เดิมเลื่อนแค่ -100px → ข้อความ 2 บรรทัด (สูง ~100px) โผล่ขอบล่างใต้แถบเวลา iPhone */
+  transform: translateX(-50%) translateY(calc(-150% - 24px));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
   background: #1e293b;
   color: #fff;
   padding: 12px 22px;
@@ -137,7 +142,8 @@ body.card-mode #card-view {
   font-weight: 500;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
   z-index: 1000;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  /* ตอนซ่อน: รอเลื่อนขึ้นจบก่อนค่อย visibility:hidden (delay 0.3s) */
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, visibility 0s linear 0.3s;
   border: 2px solid var(--utcc-gold);
   text-align: center;
   max-width: 90vw;
@@ -145,6 +151,10 @@ body.card-mode #card-view {
 
 .toast.show {
   transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0s;
 }
 
 .toast.error {
@@ -687,7 +697,7 @@ body.card-mode #card-view {
   }
 }
 
-/* แถวบน: [ปุ่มกลับ (แอดมิน)] [คำแนะนำ] [ปุ่มเสียง] */
+/* แถวบน: [ปุ่มกลับ (แอดมิน)] [ว่าง] [ปุ่มเสียง] */
 .card-header-bar {
   width: 100%;
   max-width: var(--card-w);
@@ -698,7 +708,7 @@ body.card-mode #card-view {
   margin-bottom: 14px;
 }
 
-/* โหมดแอดมิน: ปุ่มกลับกินที่ตามจริง คำแนะนำอยู่กลางช่องที่เหลือ */
+/* โหมดแอดมิน: ปุ่มกลับกินที่ตามจริง */
 .card-header-bar.has-back {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
@@ -707,16 +717,6 @@ body.card-mode #card-view {
   grid-column: 1;
   justify-self: start;
   white-space: nowrap;
-}
-
-.flip-hint {
-  grid-column: 2;
-  text-align: center;
-  font-size: 0.88rem;
-  color: var(--utcc-gold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* ปุ่มเปิด/ปิดเสียง */
@@ -858,7 +858,8 @@ body.card-mode #card-view {
 .card-face {
   position: absolute;
   inset: 0;
-  border-radius: 24px;
+  /* มุมโค้งเท่ากับกรอบฟ้าในรูปการ์ด (~15px) + เส้นทอง 3px → เส้นทองกับกรอบฟ้าโค้งขนานกันพอดี */
+  border-radius: 18px;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   overflow: hidden;
@@ -957,18 +958,23 @@ body.card-mode #card-view {
 .card-clip {
   position: absolute;
   inset: 0;
-  border-radius: 21px; /* 24px ของกรอบ - เส้นทอง 3px */
+  border-radius: 15px; /* 18px ของกรอบ - เส้นทอง 3px */
   overflow: hidden;
-  clip-path: inset(0 round 21px);
-  -webkit-clip-path: inset(0 round 21px);
+  clip-path: inset(0 round 15px);
+  -webkit-clip-path: inset(0 round 15px);
   -webkit-mask-image: -webkit-radial-gradient(white, black);
   mask-image: radial-gradient(white, black);
   isolation: isolate;
 }
 
+/* รูปการ์ดทุกใบ (1752×2336) มีขอบขาวรอบนอก ~44–47px ก่อนถึงกรอบฟ้า
+   → ขยายรูป 105.3% แล้วเลื่อนให้กรอบฟ้าชิดเส้นทองพอดี (ตัดขอบขาวออก ไม่มีช่องขาว/มุมเหลื่อม) */
 .card-front img {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  left: -2.64%;
+  top: -2.94%;
+  width: 105.29%;
+  height: 105.29%;
   object-fit: cover;
   display: block;
   /* Ken Burns: ซูมเข้าออกช้าๆ เหมือนหายใจ (กรอบ .card-face ตัดขอบไว้ด้วย overflow: hidden) */
@@ -979,7 +985,7 @@ body.card-mode #card-view {
 
 @keyframes ken-burns {
   from { transform: scale(1); }
-  to   { transform: scale(1.035); }
+  to   { transform: scale(1.02); } /* เบาลงจาก 1.035 ให้กรอบฟ้าไม่ถูกตัดหายตอนซูม */
 }
 
 /* ===== แถบแสงกวาดเฉียงเป็นระยะ (ทำงานแม้ไม่มีใครแตะ) ===== */
@@ -1181,7 +1187,6 @@ body.card-mode #card-view {
 #card-view.pack-mode .flip-scene,
 #card-view.pack-mode .tap-pill,
 #card-view.pack-mode .card-actions,
-#card-view.pack-mode .flip-hint,
 #card-view.pack-mode #back-btn {
   visibility: hidden;
 }
