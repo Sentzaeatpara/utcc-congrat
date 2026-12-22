@@ -127,6 +127,8 @@
       <div class="flip-card" id="flip-card">
         <!-- ด้านหน้าการ์ด: รูปการ์ตูน -->
         <div class="card-face card-front">
+          <!-- กล่องตัดขอบมุมโค้ง: ห่อรูป + เอฟเฟกต์ทุกชั้น (Safari/iPhone ไม่ตัดขอบชั้นที่มี transform ด้วย overflow อย่างเดียว) -->
+          <div class="card-clip">
           <img id="card-image" src="" alt="Character Card" />
           <div class="image-fallback hidden" id="image-fallback">
             <div class="fallback-inner">
@@ -141,6 +143,7 @@
           <div class="holo-glare" aria-hidden="true"></div>
           <!-- ประกายทอง/ละอองลอยหน้ารูป (JS สร้างอนุภาคให้, ไม่รับคลิก) -->
           <div class="card-fx" id="card-fx" aria-hidden="true"></div>
+          </div>
         </div>
 
         <!-- ด้านหลังการ์ด: ข้อความอวยพร -->

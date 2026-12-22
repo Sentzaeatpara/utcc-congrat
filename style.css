@@ -951,6 +951,21 @@ body.card-mode #card-view {
   background: #0f172a;
 }
 
+/* ตัดรูป + เอฟเฟกต์ให้อยู่ในมุมโค้งเสมอ (ทุกการ์ด ทุกเบราว์เซอร์)
+   Safari/iPhone: overflow:hidden + border-radius ไม่ตัดชั้นที่มี transform (Ken Burns, ฟอยล์, ประกาย)
+   ในการ์ด 3D → รูปล้นกรอบทอง เห็นมุมขาวเหลี่ยม  ใช้ clip-path + mask บังคับตัดซ้ำอีกชั้น */
+.card-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: 21px; /* 24px ของกรอบ - เส้นทอง 3px */
+  overflow: hidden;
+  clip-path: inset(0 round 21px);
+  -webkit-clip-path: inset(0 round 21px);
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+  mask-image: radial-gradient(white, black);
+  isolation: isolate;
+}
+
 .card-front img {
   width: 100%;
   height: 100%;
