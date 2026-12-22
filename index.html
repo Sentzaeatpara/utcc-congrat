@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UTCC 807 & GRADUATION - Digital Tribute</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+  <div id="toast" class="toast"></div>
+
+  <!-- หน้าหลักรวมรายชื่อ (เมื่อเปิดแบบไม่มี ?id=) -->
+  <main id="directory-view" class="container hidden">
+    <header class="hero">
+      <div class="badge">UTCC TRIBUTE</div>
+      <h1>ความทรงจำ 4 ปี หอการค้า</h1>
+      <p>เลือกชื่อเพื่อนเพื่อทดลองเล่นคำถามลับ หรือกดคัดลอกลิงก์ไปทำ QR Code</p>
+    </header>
+
+    <section class="group-section">
+      <h2>🎓 UTCC 807 ภูหลวง Forever</h2>
+      <div id="group-807" class="member-grid"></div>
+    </section>
+
+    <section class="group-section">
+      <h2>✨ GRADUATION</h2>
+      <div id="group-grad" class="member-grid"></div>
+    </section>
+  </main>
+
+  <!-- หน้าคำถามลับ (Secret Quiz) -->
+  <main id="quiz-view" class="container center-view hidden">
+    <div class="quiz-card" id="quiz-box">
+      <div class="quiz-badge" id="quiz-group-badge">UTCC 807</div>
+      <h1 id="quiz-title">ถึงคิวของ...</h1>
+      <p class="quiz-subtitle">ตอบคำถามให้ถูกก่อนเปิดการ์ดความทรงจำ</p>
+      
+      <div class="question-box">
+        <p id="quiz-question"></p>
+      </div>
+
+      <!-- ช้อยส์ตัวเลือกปกติ -->
+      <div id="quiz-options" class="options-list"></div>
+
+      <!-- ช่องพิมพ์พิเศษสำหรับนัท -->
+      <div id="quiz-input-wrap" class="input-wrap hidden">
+        <textarea id="nat-input" rows="3" placeholder="พิมพ์คำด่าถึงอาทตรงนี้เลย..."></textarea>
+        <button id="nat-submit-btn" class="btn-primary">ส่งคำด่า & เปิดการ์ด 🚀</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- หน้าการ์ด 3D พลิกได้ -->
+  <main id="card-view" class="container center-view hidden">
+    <div class="card-header-bar">
+      <button id="back-btn" class="btn-ghost">← กลับหน้าแรก</button>
+      <span class="flip-hint">แตะที่การ์ดเพื่อพลิก ↻</span>
+    </div>
+
+    <div class="flip-scene" id="flip-scene">
+      <div class="flip-card" id="flip-card">
+        <!-- ด้านหน้าการ์ด: รูปการ์ตูน -->
+        <div class="card-face card-front">
+          <img id="card-image" src="" alt="Character Card" />
+          <div class="image-fallback hidden" id="image-fallback">
+            <div class="fallback-inner">
+              <span class="fallback-emoji">🎓</span>
+              <h2 id="fallback-name"></h2>
+              <p>นำรูปการ์ดมาวางที่<br><code id="fallback-path"></code></p>
+            </div>
+          </div>
+          <div class="tap-overlay">แตะเพื่ออ่านข้อความหลังการ์ด ↻</div>
+        </div>
+
+        <!-- ด้านหลังการ์ด: ข้อความอวยพร -->
+        <div class="card-face card-back">
+          <div class="back-top">
+            <span class="back-group" id="card-group"></span>
+            <h2 id="card-name"></h2>
+          </div>
+
+          <div class="back-message-wrap">
+            <p id="card-message"></p>
+          </div>
+
+          <!-- สติ๊กเกอร์คำด่าจากนัท (แสดงเฉพาะการ์ดอาท) -->
+          <div id="nat-sticker" class="nat-sticker hidden">
+            <div class="sticker-label">💌 ข้อความฝากด่าจากนัท:</div>
+            <div class="sticker-text" id="nat-sticker-text"></div>
+          </div>
+
+          <div class="back-footer">
+            <span>แตะเพื่อดูรูปด้านหน้า ↻</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-actions">
+      <button id="toggle-flip-btn" class="btn-primary">พลิกการ์ด ↻</button>
+      <a id="download-btn" class="btn-secondary" download>บันทึกรูปการ์ด</a>
+    </div>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
