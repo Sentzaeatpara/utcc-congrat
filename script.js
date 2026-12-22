@@ -1594,11 +1594,22 @@ function openCard(member) {
   const flipCard = document.getElementById('flip-card');
   const flipScene = document.getElementById('flip-scene');
   const tapPill = document.getElementById('tap-pill');
+
+  // โหลดฟอนต์ไทยทุกน้ำหนักที่ด้านหลังใช้ไว้ก่อน ไม่ให้ตัวหนังสือเปลี่ยนฟอนต์ (กระพริบ) ตอนพลิกครั้งแรก
+  if (document.fonts && document.fonts.load) {
+    ['400', '500', '600', '700'].forEach(w => document.fonts.load(`${w} 16px Kanit`, 'กขคไทย').catch(() => {}));
+  }
+
+  let flipTimer = 0;
   const toggleFlip = () => {
     SoundFX.unlock();
     Gyro.request(); // เผื่อแอดมินกดข้ามซอง หรือ iOS ยังไม่ได้อนุญาต → ขอตอนแตะพลิก
     SoundFX.flip();
     haptic(25);
+    // ระหว่างพลิก ปิดเอฟเฟกต์ชั้นบน (ดู CSS .is-flipping) แล้วเปิดคืนเมื่อพลิกเสร็จ
+    flipCard.classList.add('is-flipping');
+    clearTimeout(flipTimer);
+    flipTimer = setTimeout(() => flipCard.classList.remove('is-flipping'), 720);
     const back = flipCard.classList.toggle('is-flipped');
     flipScene.classList.toggle('is-back', back);
     tapPill.textContent = back
@@ -1623,7 +1634,10 @@ function openCard(member) {
   const sceneRect = flipScene.getBoundingClientRect();
   startGachaPack(member, () => {
     cardView.classList.add('is-entering');
-    setTimeout(() => cardView.classList.remove('is-entering'), 1400);
+    setTimeout(() => {
+      cardView.classList.remove('is-entering');
+      flipCard.classList.add('gpu'); // การ์ดขนาดเต็มแล้ว → ล็อกเลเยอร์ที่ความละเอียดเต็ม
+    }, 1400);
     // พลุระเบิดออกจากกลางการ์ดพร้อมแฟลช (เริ่มใต้แสงขาว ไม่เห็นจังหวะเริ่ม)
     requestAnimationFrame(() => {
       launchConfetti(sceneRect.left + sceneRect.width / 2, sceneRect.top + sceneRect.height / 2);

@@ -823,6 +823,38 @@ body.card-mode #card-view {
   transform: rotateY(180deg);
 }
 
+/* ล็อกเลเยอร์ไว้บน GPU → พลิกลื่น ไม่ต้องวาดใหม่ทุกเฟรม
+   JS ใส่ .gpu หลังแอนิเมชันเปิดตัวจบ (การ์ดขนาดเต็มแล้ว) ตัวหนังสือจึงคม
+   (ถ้าใส่ตั้งแต่ตอนการ์ดยังย่อ 0.6 เท่า เลเยอร์จะถูกล็อกที่ความละเอียดต่ำ → เบลอ) */
+.flip-card.gpu,
+.flip-card.gpu .card-face {
+  will-change: transform;
+}
+
+/* ระหว่างพลิก และตอนเห็นด้านหลัง: ปิดเอฟเฟกต์ชั้นบนของด้านหน้า
+   (ประกาย, ฟอยล์ blend-mode, แถบแสง, Ken Burns) ให้ GPU หมุนแค่รูปกับกรอบ → พลิกลื่น */
+.flip-card.is-flipping .card-front .holo-glare,
+.flip-card.is-flipping .card-front .card-shine,
+.flip-card.is-flipping .card-front .card-fx,
+.flip-card.is-flipped .card-front .holo-glare,
+.flip-card.is-flipped .card-front .card-shine,
+.flip-card.is-flipped .card-front .card-fx {
+  opacity: 0;
+  transition: none;
+}
+
+/* พลิกกลับมาด้านหน้าเสร็จ: ค่อยๆ เฟดเอฟเฟกต์กลับมา */
+.card-front .holo-glare,
+.card-front .card-shine,
+.card-front .card-fx {
+  transition: opacity 0.4s ease-out;
+}
+
+.flip-card.is-flipping .card-front img,
+.flip-card.is-flipped .card-front img {
+  animation-play-state: paused;
+}
+
 .card-face {
   position: absolute;
   inset: 0;
