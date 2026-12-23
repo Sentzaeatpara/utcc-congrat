@@ -1897,11 +1897,23 @@ body.card-mode #card-view {
   border-color: var(--utcc-blue);
 }
 
+/* ช่อง PIN: ยังว่าง (เห็น placeholder) → ตัวอักษรระยะปกติ ไม่ยืดจนโดนตัดขอบ
+   พิมพ์ตัวเลขแล้ว → ตัวใหญ่ เว้นระยะห่าง และอยู่กลางช่อง */
 .msg-pin {
+  height: 52px;
   text-align: center;
+  letter-spacing: normal;
+}
+
+.msg-pin::placeholder {
+  letter-spacing: normal;
+  font-size: 0.95rem;
+}
+
+.msg-pin:not(:placeholder-shown) {
   font-size: 1.3rem;
   letter-spacing: 0.5em;
-  padding-left: calc(12px + 0.5em); /* ชดเชย letter-spacing ให้ตัวเลขอยู่กลางจริง */
+  padding-left: calc(12px + 0.5em); /* ชดเชยระยะท้ายตัวสุดท้าย ให้ตัวเลขอยู่กลางจริง */
 }
 
 /* แท็บส่งถึงเซ้น: บอกว่าส่งในนามใคร (แก้ไม่ได้) */
