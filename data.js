@@ -1,6 +1,7 @@
 const MEMBERS = [
   {
     id: 'jai',
+    pin: '4829',
     name: 'ใจ๋',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -16,6 +17,7 @@ const MEMBERS = [
   },
   {
     id: 'anees',
+    pin: '7153',
     name: 'อานีส',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -31,6 +33,7 @@ const MEMBERS = [
   },
   {
     id: 'tim',
+    pin: '2694',
     name: 'ทิม',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -46,6 +49,7 @@ const MEMBERS = [
   },
   {
     id: 'yos',
+    pin: '8317',
     name: 'ยศ',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -61,6 +65,7 @@ const MEMBERS = [
   },
   {
     id: 'art',
+    pin: '5062',
     name: 'อาท',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -76,6 +81,7 @@ const MEMBERS = [
   },
   {
     id: 'fluke',
+    pin: '3941',
     name: 'ฟลุ๊ค',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -91,6 +97,7 @@ const MEMBERS = [
   },
   {
     id: 'kob',
+    pin: '6208',
     name: 'กบ',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -106,6 +113,7 @@ const MEMBERS = [
   },
   {
     id: 'lookpla',
+    pin: '1576',
     name: 'ลูกปลา',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -121,6 +129,7 @@ const MEMBERS = [
   },
   {
     id: 'nat',
+    pin: '9384',
     name: 'นัท',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -131,6 +140,7 @@ const MEMBERS = [
   },
   {
     id: 'pat',
+    pin: '2471',
     name: 'พัด',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -146,6 +156,7 @@ const MEMBERS = [
   },
   {
     id: 'tang',
+    pin: '8605',
     name: 'แตง',
     group: 'UTCC 807 ภูหลวง Forever',
     groupType: '807',
@@ -161,6 +172,7 @@ const MEMBERS = [
   },
   {
     id: 'palmy',
+    pin: '3718',
     name: 'ปาล์มมี่',
     group: 'GRADUATION',
     groupType: 'grad',
@@ -176,6 +188,7 @@ const MEMBERS = [
   },
   {
     id: 'chompoo',
+    pin: '5246',
     name: 'ชมพู่',
     group: 'GRADUATION',
     groupType: 'grad',
@@ -191,6 +204,7 @@ const MEMBERS = [
   },
   {
     id: 'noon',
+    pin: '7930',
     name: 'นุ่น',
     group: 'GRADUATION',
     groupType: 'grad',

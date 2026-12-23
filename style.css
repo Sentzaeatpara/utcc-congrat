@@ -124,46 +124,50 @@ body.card-mode #card-view {
   overflow: hidden;
 }
 
-/* Toast Notification */
+/* Toast Notification
+   แถบแจ้งเตือนมุมโค้งเล็ก ชิดล่างจอ ไม่บังปุ่มด้านบน (กลับ / ฝากข้อความ / เสียง)
+   และไม่รับการแตะเลย (pointer-events: none) จึงไม่บังปุ่มด้านล่างด้วย */
 .toast {
   position: fixed;
-  top: 24px;
   left: 50%;
-  /* ซ่อน: เลื่อนขึ้นเกินความสูงตัวเอง (-150% + ระยะ top) และซ่อนจริงด้วย opacity/visibility
-     เดิมเลื่อนแค่ -100px → ข้อความ 2 บรรทัด (สูง ~100px) โผล่ขอบล่างใต้แถบเวลา iPhone */
-  transform: translateX(-50%) translateY(calc(-150% - 24px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 1000;
+  width: max-content;
+  max-width: 90vw;
+  padding: 10px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--utcc-gold);
+  background: rgba(30, 41, 59, 0.94);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  /* ซ่อน: เลื่อนลงเล็กน้อย + มองไม่เห็นจริง (visibility รอให้จางเสร็จก่อน) */
   opacity: 0;
   visibility: hidden;
-  pointer-events: none;
-  background: #1e293b;
-  color: #fff;
-  padding: 12px 22px;
-  border-radius: 999px;
-  font-weight: 500;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
-  z-index: 1000;
-  /* ตอนซ่อน: รอเลื่อนขึ้นจบก่อนค่อย visibility:hidden (delay 0.3s) */
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, visibility 0s linear 0.3s;
-  border: 2px solid var(--utcc-gold);
-  text-align: center;
-  max-width: 90vw;
+  transform: translate(-50%, 12px);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0s linear 0.25s;
 }
 
 .toast.show {
-  transform: translateX(-50%) translateY(0);
   opacity: 1;
   visibility: visible;
-  pointer-events: auto;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0s;
+  transform: translate(-50%, 0);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0s;
 }
 
 .toast.error {
-  background: #b91c1c;
+  background: rgba(185, 28, 28, 0.95);
   border-color: #fecaca;
 }
 
 .toast.success {
-  background: #0f766e;
+  background: rgba(15, 118, 110, 0.95);
   border-color: #99f6e4;
 }
 
@@ -253,6 +257,13 @@ body.card-mode #card-view {
 
 .member-item strong {
   font-size: 1.15rem;
+}
+
+.member-pin {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: #94a3b8;
+  margin-left: 4px;
 }
 
 .member-actions {
@@ -702,7 +713,8 @@ body.card-mode #card-view {
   width: 100%;
   max-width: var(--card-w);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* คอลัมน์ขวา (ฝากข้อความ + เสียง) กว้างตามเนื้อหา ไม่ล้นบนจอแคบ */
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 6px;
   margin-bottom: 14px;
@@ -717,6 +729,42 @@ body.card-mode #card-view {
   grid-column: 1;
   justify-self: start;
   white-space: nowrap;
+}
+
+/* ขวาบน: [ฝากข้อความ] [เสียง] */
+.header-right {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.msg-open-btn {
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 183, 0, 0.45);
+  background: rgba(11, 37, 69, 0.6);
+  color: #fef3c7;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.msg-open-btn:hover {
+  background: rgba(245, 183, 0, 0.2);
+}
+
+.msg-open-btn:active {
+  transform: scale(0.95);
+}
+
+#card-view.pack-mode .msg-open-btn {
+  visibility: hidden;
 }
 
 /* ปุ่มเปิด/ปิดเสียง */
@@ -1136,13 +1184,30 @@ body.card-mode #card-view {
   padding-right: 4px;
 }
 
-.nat-sticker {
-  margin-top: 12px;
+/* โน้ตสีชมพูจากเพื่อนๆ ซ้อนต่อจากข้อความหลัก (เลื่อนอ่านในกล่องเดียวกัน) */
+.card-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-notes:not(:empty) {
+  margin-top: 14px;
+  padding: 2px 4px 6px;
+}
+
+.pink-note {
   background: #ffe4e6;
   border: 2px dashed #f43f5e;
   border-radius: 12px;
   padding: 10px 12px;
-  transform: rotate(-1.5deg);
+  line-height: 1.5;
+  word-break: break-word;
+  transform: rotate(-1.2deg);
+}
+
+.pink-note:nth-child(even) {
+  transform: rotate(1deg);
 }
 
 .sticker-label {
@@ -1165,6 +1230,20 @@ body.card-mode #card-view {
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* PIN ของเจ้าของการ์ด: ตัวเล็ก สีจาง ไม่แย่งสายตา */
+.back-pin {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.back-pin:empty {
+  display: none;
 }
 
 .card-actions {
@@ -1699,4 +1778,236 @@ body.card-mode #card-view {
   color: #0f0;
   font: 12px/1.3 monospace;
   pointer-events: none;
+}
+
+/* ===== ป๊อปอัปฝากข้อความ: มือถือเป็น bottom sheet, จอใหญ่อยู่กลางจอ ===== */
+.msg-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 900; /* ใต้ toast (1000) */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(3, 10, 25, 0.6);
+  backdrop-filter: blur(3px);
+  animation: msg-fade 0.2s ease-out;
+}
+
+.msg-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-radius: 22px 22px 0 0;
+  background: var(--utcc-cream);
+  color: var(--utcc-navy);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
+  animation: msg-up 0.25s ease-out;
+}
+
+@media (min-width: 600px) {
+  .msg-modal {
+    align-items: center;
+  }
+
+  .msg-sheet {
+    border-radius: 22px;
+  }
+}
+
+@keyframes msg-fade {
+  from { opacity: 0; }
+}
+
+@keyframes msg-up {
+  from { transform: translateY(24px); opacity: 0; }
+}
+
+.msg-sheet h3 {
+  font-size: 1.1rem;
+  margin-bottom: 12px;
+}
+
+.msg-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: var(--utcc-navy);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.msg-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #e2e8f0;
+}
+
+.msg-tab {
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 8px 6px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+}
+
+.msg-tab.is-active {
+  background: #fff;
+  color: var(--utcc-navy);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.msg-pane,
+.msg-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.msg-input {
+  width: 100%;
+  font-family: inherit;
+  font-size: 16px; /* >= 16px: iOS ไม่ซูมหน้าเวลาแตะช่องพิมพ์ */
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #fff;
+  color: var(--utcc-navy);
+  outline: none;
+  resize: none;
+}
+
+.msg-input:focus {
+  border-color: var(--utcc-blue);
+}
+
+.msg-pin {
+  text-align: center;
+  font-size: 1.3rem;
+  letter-spacing: 0.5em;
+  padding-left: calc(12px + 0.5em); /* ชดเชย letter-spacing ให้ตัวเลขอยู่กลางจริง */
+}
+
+/* แท็บส่งถึงเซ้น: บอกว่าส่งในนามใคร (แก้ไม่ได้) */
+.msg-sender {
+  align-self: center;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.85rem;
+}
+
+.msg-sender strong {
+  color: var(--utcc-navy);
+  font-weight: 600;
+}
+
+.msg-target {
+  font-size: 0.9rem;
+  text-align: center;
+  min-height: 1.2em;
+}
+
+.msg-target:empty {
+  display: none;
+}
+
+.msg-target.is-ok {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.msg-target.is-error {
+  color: var(--danger);
+}
+
+.msg-count {
+  margin-top: -6px;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  text-align: right;
+}
+
+/* ===== แอดมิน: ข้อความถึงเซ้น ===== */
+.sen-inbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.sen-inbox-head h2 {
+  margin-bottom: 0;
+}
+
+.sen-refresh {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.sen-inbox {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.sen-msg {
+  background: #ffe4e6;
+  color: #881337;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.sen-msg-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.sen-msg-head strong {
+  color: #be123c;
+}
+
+.sen-msg-head time {
+  font-size: 0.72rem;
+  color: #9f1239;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.sen-msg p {
+  line-height: 1.55;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.sen-empty {
+  color: #cbd5e1;
+  font-size: 0.9rem;
 }

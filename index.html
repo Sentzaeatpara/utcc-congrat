@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
 </head>
 <body>
   <!-- พื้นหลังไล่สีเคลื่อนไหว + ประกายทองลอย: ล็อกไว้ใน layer fixed ที่ตัดขอบ จึงไม่ดันความสูง/กว้างของหน้า -->
@@ -47,6 +47,14 @@
       <h2>✨ GRADUATION</h2>
       <div id="group-grad" class="member-grid"></div>
     </section>
+
+    <section class="group-section">
+      <div class="sen-inbox-head">
+        <h2>💌 ข้อความที่เพื่อนๆ ส่งถึงเซ้น</h2>
+        <button type="button" class="sen-refresh" id="sen-refresh" aria-label="โหลดใหม่">↻</button>
+      </div>
+      <div id="sen-inbox" class="sen-inbox"></div>
+    </section>
   </main>
 
   <!-- หน้าคำถามลับ (Secret Quiz) -->
@@ -85,8 +93,12 @@
     <div class="card-header-bar" id="card-header-bar">
       <!-- ปุ่มย้อนกลับ: ซ่อนไว้เสมอ JS จะแสดงเฉพาะโหมดแอดมิน (?admin=true) -->
       <a id="back-btn" class="btn-ghost hidden" href="?admin=true">← กลับหน้าแรก</a>
-      <!-- ปุ่มเปิด/ปิดเสียง (มองเห็นตลอด แม้ตอนยังไม่ฉีกซอง) -->
-      <button id="sound-toggle" class="sound-toggle" type="button" aria-label="ปิดเสียง">🔊</button>
+      <div class="header-right">
+        <!-- ปุ่มฝากข้อความ (ถึงเซ้น / ถึงเพื่อนด้วย PIN) -->
+        <button id="msg-open-btn" class="msg-open-btn" type="button">💌 ฝากข้อความ</button>
+        <!-- ปุ่มเปิด/ปิดเสียง (มองเห็นตลอด แม้ตอนยังไม่ฉีกซอง) -->
+        <button id="sound-toggle" class="sound-toggle" type="button" aria-label="ปิดเสียง">🔊</button>
+      </div>
     </div>
 
     <!-- ซองกาชา: แตะหรือปาดรอยฉีกด้านบนเพื่อเปิด -->
@@ -154,16 +166,13 @@
 
           <div class="back-message-wrap">
             <p id="card-message"></p>
-          </div>
-
-          <!-- สติ๊กเกอร์คำด่าจากนัท (แสดงเฉพาะการ์ดอาท) -->
-          <div id="nat-sticker" class="nat-sticker hidden">
-            <div class="sticker-label">💌 ข้อความฝากด่าจากนัท:</div>
-            <div class="sticker-text" id="nat-sticker-text"></div>
+            <!-- โน้ตสีชมพูจากเพื่อนๆ (รวมคำด่าจากนัทบนการ์ดอาท) เลื่อนอ่านต่อจากข้อความหลัก -->
+            <div id="card-notes" class="card-notes"></div>
           </div>
 
           <div class="back-footer">
             <span>แตะเพื่อดูรูปด้านหน้า ↻</span>
+            <span class="back-pin" id="card-pin"></span>
           </div>
         </div>
       </div>
@@ -179,7 +188,40 @@
     </div>
   </main>
 
-  <script src="data.js"></script>
-  <script src="script.js"></script>
+  <!-- ป๊อปอัปฝากข้อความ: แท็บ "ส่งถึงเซ้น" / "ส่งถึงเพื่อน (ใช้ PIN)" -->
+  <div id="msg-modal" class="msg-modal hidden" role="dialog" aria-modal="true" aria-labelledby="msg-title">
+    <div class="msg-sheet">
+      <button type="button" class="msg-close" id="msg-close" aria-label="ปิด">×</button>
+      <h3 id="msg-title">💌 ฝากข้อความ</h3>
+
+      <div class="msg-tabs" role="tablist">
+        <button type="button" role="tab" class="msg-tab is-active" data-tab="sen" aria-selected="true">ส่งถึงเซ้น</button>
+        <button type="button" role="tab" class="msg-tab" data-tab="peer" aria-selected="false">ส่งถึงเพื่อน (ใช้ PIN)</button>
+      </div>
+
+      <!-- แท็บ 1: ถึงเซ้น (ไม่ต้องใช้ PIN) -->
+      <form id="msg-form-sen" class="msg-pane" data-pane="sen" novalidate>
+        <!-- ชื่อผู้ส่ง = เจ้าของการ์ดที่เปิดอยู่ (แก้ไม่ได้) -->
+        <p class="msg-sender">ส่งในนาม: <strong id="sen-from"></strong></p>
+        <textarea id="sen-text" class="msg-input" rows="4" maxlength="300" placeholder="อยากบอกอะไรเซ้น พิมพ์มาเลย..."></textarea>
+        <div class="msg-count"><span data-count-for="sen-text">0</span>/300</div>
+        <button type="submit" class="btn-primary msg-send">ส่งถึงเซ้น 🚀</button>
+      </form>
+
+      <!-- แท็บ 2: ถึงเพื่อน (ใส่ PIN 4 หลักของเพื่อน) -->
+      <form id="msg-form-peer" class="msg-pane hidden" data-pane="peer" novalidate>
+        <input id="peer-pin" class="msg-input msg-pin" type="text" inputmode="numeric" maxlength="4" placeholder="PIN 4 หลักของเพื่อน" autocomplete="off" />
+        <p class="msg-target" id="peer-target" aria-live="polite"></p>
+        <div id="peer-compose" class="msg-compose hidden">
+          <textarea id="peer-text" class="msg-input" rows="4" maxlength="300" placeholder="เขียนถึงเพื่อนตรงนี้..."></textarea>
+          <div class="msg-count"><span data-count-for="peer-text">0</span>/300</div>
+          <button type="submit" class="btn-primary msg-send">ส่งถึงเพื่อน 🚀</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="data.js?v=2"></script>
+  <script src="script.js?v=2"></script>
 </body>
 </html>

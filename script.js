@@ -831,7 +831,7 @@ function renderDirectory() {
     el.className = 'member-item';
     const url = memberUrl(m);
     el.innerHTML = `
-      <strong>${m.name}</strong>
+      <strong>${m.name} <small class="member-pin">PIN ${m.pin}</small></strong>
       <div class="member-actions">
         <a href="?id=${m.id}&admin=true">เปิดการ์ด</a>
         <button type="button" class="copy-btn" data-url="${url}">คัดลอก QR</button>
@@ -846,6 +846,9 @@ function renderDirectory() {
     if (m.groupType === '807') g807.appendChild(el);
     else gGrad.appendChild(el);
   });
+
+  renderSenInbox();
+  document.getElementById('sen-refresh').addEventListener('click', renderSenInbox);
 }
 
 /* ==========================================================
@@ -1378,7 +1381,7 @@ async function openPhotocardModal(member) {
 }
 
 /* ==========================================================
-   คำด่าจากนัท → Google Sheet (ผ่าน Apps Script Web App)
+   ข้อความ (คำด่าจากนัท / ฝากถึงเซ้น / ถึงเพื่อนด้วย PIN) → Google Sheet ผ่าน Apps Script Web App
    ========================================================== */
 async function fetchWithTimeout(url, options = {}, ms = 12000) {
   const ctrl = new AbortController();
@@ -1391,41 +1394,326 @@ async function fetchWithTimeout(url, options = {}, ms = 12000) {
 }
 
 // ส่งเป็น text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง CORS preflight (Apps Script ตอบ preflight ไม่ได้)
-async function sendInsultToSheet(message) {
+async function sendMessageToSheet(payload) {
   const res = await fetchWithTimeout(SHEET_API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ from: 'nat', to: 'art', message })
+    body: JSON.stringify(payload)
   });
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'save failed');
   return data;
 }
 
-async function fetchInsultFromSheet() {
-  const res = await fetchWithTimeout(`${SHEET_API_URL}?to=art`);
+// ดึงข้อความทั้งหมดที่ส่งถึง <to> (รองรับ Apps Script เวอร์ชันเก่าที่ตอบแค่ { message } ด้วย)
+async function fetchMessagesTo(to) {
+  const res = await fetchWithTimeout(`${SHEET_API_URL}?to=${encodeURIComponent(to)}`);
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'load failed');
-  return data.message || null;
+  if (Array.isArray(data.messages)) return data.messages;
+  return data.message ? [{ from: 'nat', to, message: data.message, kind: 'quiz' }] : [];
 }
 
-// การ์ดอาท: ดึงคำด่าล่าสุดจาก Sheet ถ้าเน็ต/Google มีปัญหาใช้ข้อความที่บันทึกไว้ในเครื่องแทน
-async function showNatSticker() {
-  const sticker = document.getElementById('nat-sticker');
-  const textEl = document.getElementById('nat-sticker-text');
-  const render = msg => {
-    if (!msg) return;
-    textEl.textContent = `"${msg}"`;
-    sticker.classList.remove('hidden');
+/* ----- คำด่าจากนัท (หน้าคำถามของนัท) ----- */
+// คำด่าจากหน้าคำถาม = ข้อความ nat → art ที่ไม่ได้ส่งผ่าน PIN (แถวเก่าไม่มี kind ก็นับ)
+const isNatQuizMsg = m => m.from === 'nat' && m.to === 'art' && m.kind !== 'peer';
+
+async function sendInsultToSheet(message) {
+  return sendMessageToSheet({ from: 'nat', to: 'art', message, name: 'นัท', kind: 'quiz' });
+}
+
+async function fetchInsultFromSheet() {
+  const quiz = (await fetchMessagesTo('art')).filter(isNatQuizMsg);
+  return quiz.length ? quiz[quiz.length - 1].message : null;
+}
+
+/* ----- กล่องขาออก: ส่งไม่สำเร็จเก็บไว้ในเครื่อง แล้วลองส่งใหม่ตอนเปิดเว็บครั้งถัดไป ----- */
+const OUTBOX_KEY = 'msg_outbox';
+const LAST_SENT_KEY = 'msg_last_sent';   // ข้อความล่าสุดที่ส่ง (กันส่งซ้ำ + คูลดาวน์)
+const SEND_COOLDOWN_MS = 5000;
+
+function readOutbox() {
+  try { return JSON.parse(localStorage.getItem(OUTBOX_KEY)) || []; } catch (e) { return []; }
+}
+
+function writeOutbox(list) {
+  try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch (e) { /* เต็ม/ถูกปิด */ }
+}
+
+async function flushOutbox() {
+  const pending = readOutbox();
+  if (!pending.length) return;
+  const left = [];
+  for (const msg of pending) {
+    try { await sendMessageToSheet(msg); } catch (e) { left.push(msg); }
+  }
+  writeOutbox(left);
+}
+
+// ส่งข้อความ: สำเร็จ → true, ล้มเหลว → เก็บเข้ากล่องขาออกแล้วคืน false
+async function deliverMessage(payload) {
+  const msg = { ...payload, timestamp: new Date().toISOString() };
+  try {
+    await sendMessageToSheet(msg);
+    return true;
+  } catch (e) {
+    writeOutbox([...readOutbox(), msg]);
+    return false;
+  }
+}
+
+/* ----- แสดงข้อความ ----- */
+function memberById(id) {
+  return MEMBERS.find(m => m.id === id);
+}
+
+function senderName(msg) {
+  return (msg.name && String(msg.name).trim())
+    || (memberById(msg.from) || {}).name
+    || (msg.from && msg.from !== 'anon' ? msg.from : '')
+    || 'ไม่ระบุชื่อ';
+}
+
+function formatThaiTime(ts) {
+  const d = new Date(ts);
+  if (!ts || isNaN(d)) return '';
+  return d.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function makeNote(label, text) {
+  const note = document.createElement('div');
+  note.className = 'pink-note';
+  const l = document.createElement('div');
+  l.className = 'sticker-label';
+  l.textContent = label;
+  const t = document.createElement('div');
+  t.className = 'sticker-text';
+  t.textContent = `"${text}"`;
+  note.append(l, t);
+  return note;
+}
+
+// หลังการ์ด: โน้ตสีชมพูทุกข้อความที่ส่งถึงคนนี้ (คำด่าจากนัทล่าสุดอยู่บนสุด ตามด้วยข้อความใหม่ → เก่า)
+async function renderCardNotes(member) {
+  const wrap = document.getElementById('card-notes');
+  let messages = [];
+  try {
+    messages = await fetchMessagesTo(member.id);
+  } catch (e) {
+    messages = [];
+  }
+  // ข้อความที่ยังค้างในกล่องขาออกของเครื่องนี้ (ยังส่งไม่ขึ้น) ก็แสดงด้วย
+  const seen = new Set(messages.map(m => `${m.from}|${m.message}`));
+  messages = messages.concat(readOutbox().filter(m => m.to === member.id && !seen.has(`${m.from}|${m.message}`)));
+
+  const notes = [];
+  if (member.id === 'art') {
+    const quiz = messages.filter(isNatQuizMsg);
+    const insult = quiz.length ? quiz[quiz.length - 1].message : localStorage.getItem(INSULT_STORAGE_KEY);
+    if (insult) notes.push(makeNote('💌 ข้อความฝากด่าจากนัท:', insult));
+  }
+  messages
+    .filter(m => m.message && !isNatQuizMsg(m))
+    .reverse()
+    .forEach(m => notes.push(makeNote(`💌 จาก ${senderName(m)}:`, m.message)));
+
+  wrap.replaceChildren(...notes);
+}
+
+/* ----- ป๊อปอัปฝากข้อความ (ส่งถึงเซ้น / ส่งถึงเพื่อนด้วย PIN) ----- */
+function initMessageModal(member) {
+  const modal = document.getElementById('msg-modal');
+  const openBtn = document.getElementById('msg-open-btn');
+  const tabs = modal.querySelectorAll('.msg-tab');
+  const panes = modal.querySelectorAll('.msg-pane');
+  const senForm = document.getElementById('msg-form-sen');
+  const senText = document.getElementById('sen-text');
+  const peerForm = document.getElementById('msg-form-peer');
+  const pinInput = document.getElementById('peer-pin');
+  const targetEl = document.getElementById('peer-target');
+  const compose = document.getElementById('peer-compose');
+  const peerText = document.getElementById('peer-text');
+  let target = null;
+
+  document.getElementById('sen-from').textContent = member.name;
+
+  const setTab = name => {
+    tabs.forEach(t => {
+      const on = t.dataset.tab === name;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on);
+    });
+    panes.forEach(p => p.classList.toggle('hidden', p.dataset.pane !== name));
+  };
+  tabs.forEach(t => t.addEventListener('click', () => setTab(t.dataset.tab)));
+
+  const open = () => {
+    modal.classList.remove('hidden');
+    refreshSendBtns();
+    haptic(15);
+  };
+  const close = () => modal.classList.add('hidden');
+  openBtn.addEventListener('click', open);
+  document.getElementById('msg-close').addEventListener('click', close);
+  modal.addEventListener('click', e => { if (e.target === modal) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+  // ตัวนับตัวอักษร
+  modal.querySelectorAll('[data-count-for]').forEach(counter => {
+    const ta = document.getElementById(counter.dataset.countFor);
+    ta.addEventListener('input', () => { counter.textContent = ta.value.length; });
+  });
+  const resetText = ta => {
+    ta.value = '';
+    ta.dispatchEvent(new Event('input'));
   };
 
-  let msg = null;
+  // PIN: พิมพ์ครบ 4 หลักแล้วหาเพื่อนทันที
+  pinInput.addEventListener('input', () => {
+    pinInput.value = pinInput.value.replace(/\D/g, '').slice(0, 4);
+    target = null;
+    compose.classList.add('hidden');
+    targetEl.className = 'msg-target';
+    targetEl.textContent = '';
+    if (pinInput.value.length < 4) return;
+
+    const found = MEMBERS.find(m => m.pin === pinInput.value);
+    if (!found) {
+      targetEl.textContent = 'ไม่พบ PIN นี้ ลองเช็กกับเพื่อนอีกที';
+      targetEl.classList.add('is-error');
+    } else if (found.id === member.id) {
+      targetEl.textContent = 'นี่ PIN ของตัวเองนะ 😆 ใส่ PIN ของเพื่อนสิ';
+      targetEl.classList.add('is-error');
+    } else {
+      target = found;
+      targetEl.textContent = `กำลังเขียนถึง: ${found.name}`;
+      targetEl.classList.add('is-ok');
+      compose.classList.remove('hidden');
+      peerText.focus();
+    }
+  });
+
+  // ----- กันกดรัว / ส่งซ้ำ -----
+  // ใช้ร่วมกันทั้ง 2 แท็บ: ส่งได้ทีละข้อความ, เว้น 5 วิหลังส่ง, ห้ามส่งข้อความเดิมถึงคนเดิมซ้ำติดกัน
+  // เก็บ "ข้อความล่าสุด" + เวลาส่งไว้ใน localStorage เพื่อให้รีเฟรชหน้าแล้วก็ยังกันได้
+  const sendBtns = modal.querySelectorAll('.msg-send');
+  sendBtns.forEach(b => { b.dataset.label = b.textContent; });
+  let sending = false;
+  let cooldownTimer = 0;
+
+  const normalize = text => text.trim().replace(/\s+/g, ' ');
+  const readLastSent = () => {
+    try { return JSON.parse(localStorage.getItem(LAST_SENT_KEY)) || null; } catch (e) { return null; }
+  };
+  const cooldownLeft = () => {
+    const last = readLastSent();
+    return last ? Math.max(0, last.at + SEND_COOLDOWN_MS - Date.now()) : 0;
+  };
+
+  // ระหว่างคูลดาวน์: ปุ่มส่งทั้งสองแท็บกดไม่ได้ และนับถอยหลังให้เห็น
+  const refreshSendBtns = () => {
+    clearTimeout(cooldownTimer);
+    if (sending) return;
+    const left = cooldownLeft();
+    sendBtns.forEach(b => {
+      b.disabled = left > 0;
+      b.textContent = left > 0 ? `รอ ${Math.ceil(left / 1000)} วิ...` : b.dataset.label;
+    });
+    if (left > 0) cooldownTimer = setTimeout(refreshSendBtns, Math.min(left, 250));
+  };
+
+  const submit = async (form, payload, textEl, onDone) => {
+    if (sending || cooldownLeft() > 0) return;
+    if (!payload.message) {
+      showToast('พิมพ์ข้อความก่อนน้า', 'error');
+      textEl.focus();
+      return;
+    }
+    const last = readLastSent();
+    if (last && last.to === payload.to && last.text === normalize(payload.message)) {
+      showToast('ข้อความนี้ส่งไปแล้วนะ ลองเขียนอย่างอื่นดู 😉', 'error');
+      textEl.focus();
+      return;
+    }
+
+    // ล็อกทันทีก่อนรอเน็ต: กดซ้ำ / กด Enter รัวๆ ก็ไม่ส่งซ้ำ
+    sending = true;
+    const btn = form.querySelector('.msg-send');
+    sendBtns.forEach(b => { b.disabled = true; });
+    btn.textContent = 'กำลังส่ง... ⏳';
+
+    const ok = await deliverMessage(payload);
+    // ส่งสำเร็จหรือเก็บเข้ากล่องขาออกแล้ว (จะส่งให้ทีหลัง) ก็นับว่าส่งแล้ว → เริ่มคูลดาวน์ + จำข้อความไว้กันซ้ำ
+    try {
+      localStorage.setItem(LAST_SENT_KEY, JSON.stringify({ to: payload.to, text: normalize(payload.message), at: Date.now() }));
+    } catch (e) { /* localStorage ใช้ไม่ได้: ยังมีคูลดาวน์ในหน้านี้จาก sending */ }
+    sending = false;
+    refreshSendBtns();
+
+    showToast(ok ? 'ส่งข้อความเรียบร้อย 💌' : 'ส่งขึ้นระบบไม่สำเร็จ เก็บไว้ในเครื่องแล้ว จะลองส่งใหม่ให้', ok ? 'success' : 'error');
+    resetText(textEl);
+    onDone();
+    close();
+  };
+
+  senForm.addEventListener('submit', e => {
+    e.preventDefault();
+    submit(senForm, {
+      from: member.id,
+      to: 'sen',
+      name: member.name,
+      message: senText.value.trim().slice(0, 300),
+      kind: 'sen'
+    }, senText, () => {});
+  });
+
+  peerForm.addEventListener('submit', e => {
+    e.preventDefault();
+    if (!target) return;
+    submit(peerForm, {
+      from: member.id,
+      to: target.id,
+      name: member.name,
+      message: peerText.value.trim().slice(0, 300),
+      kind: 'peer'
+    }, peerText, () => {
+      pinInput.value = '';
+      pinInput.dispatchEvent(new Event('input'));
+    });
+  });
+}
+
+/* ----- แอดมิน: กล่องข้อความถึงเซ้น ----- */
+async function renderSenInbox() {
+  const box = document.getElementById('sen-inbox');
+  box.innerHTML = '<p class="sen-empty">กำลังโหลด... ⏳</p>';
+  let messages;
   try {
-    msg = await fetchInsultFromSheet();
+    messages = await fetchMessagesTo('sen');
   } catch (e) {
-    msg = null;
+    box.innerHTML = '<p class="sen-empty">โหลดไม่สำเร็จ ลองกด ↻ อีกครั้ง</p>';
+    return;
   }
-  render(msg || localStorage.getItem(INSULT_STORAGE_KEY));
+  if (!messages.length) {
+    box.innerHTML = '<p class="sen-empty">ยังไม่มีข้อความ</p>';
+    return;
+  }
+  const items = messages.slice().reverse().map(m => {
+    const item = document.createElement('article');
+    item.className = 'sen-msg';
+    const head = document.createElement('div');
+    head.className = 'sen-msg-head';
+    const who = document.createElement('strong');
+    who.textContent = senderName(m);
+    const when = document.createElement('time');
+    when.textContent = formatThaiTime(m.timestamp);
+    head.append(who, when);
+    const body = document.createElement('p');
+    body.textContent = m.message;
+    item.append(head, body);
+    return item;
+  });
+  box.replaceChildren(...items);
 }
 
 function renderQuiz(member) {
@@ -1587,9 +1875,9 @@ function openCard(member) {
   document.getElementById('card-name').textContent = member.name;
   document.getElementById('card-message').textContent = member.message;
 
-  if (member.id === 'art') {
-    showNatSticker();
-  }
+  document.getElementById('card-pin').textContent = member.pin ? `PIN: ${member.pin}` : '';
+  renderCardNotes(member);
+  initMessageModal(member);
 
   const flipCard = document.getElementById('flip-card');
   const flipScene = document.getElementById('flip-scene');
@@ -1660,6 +1948,7 @@ function openCard(member) {
 // ?admin=true        → หน้ารวมรายชื่อ (ไว้คัดลอกลิงก์ทำ QR)
 // อื่นๆ ทั้งหมด        → หน้าต้อนรับ ให้สแกน QR
 initSparkles();
+flushOutbox(); // ข้อความที่เคยส่งไม่สำเร็จ ลองส่งใหม่เงียบๆ
 const selectedMember = MEMBERS.find(m => m.id === currentId);
 if (selectedMember) {
   renderQuiz(selectedMember);
